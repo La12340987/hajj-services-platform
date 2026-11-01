@@ -18,6 +18,8 @@ import 'features/compare/data/compare_repository.dart';
 import 'features/services/data/services_repository.dart';
 import 'features/home/data/home_repository.dart';
 import 'features/home/presentation/controllers/home_provider.dart';
+import 'features/accommodation/data/accommodation_repository.dart';
+import 'features/accommodation/presentation/controllers/accommodation_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,6 +48,7 @@ void main() async {
   final compareRepository = CompareRepository(apiClient: apiClient);
   final servicesRepository = ServicesRepository(apiClient: apiClient);
   final homeRepository = HomeRepository(apiClient: apiClient);
+  final accommodationRepository = AccommodationRepository(apiClient: apiClient);
 
   // 4. Run application wrapped with centralized foundation providers
   runApp(
@@ -64,6 +67,7 @@ void main() async {
         Provider<CompareRepository>.value(value: compareRepository),
         Provider<ServicesRepository>.value(value: servicesRepository),
         Provider<HomeRepository>.value(value: homeRepository),
+        Provider<AccommodationRepository>.value(value: accommodationRepository),
 
         // Presentation State Providers
         ChangeNotifierProvider<ThemeProvider>(
@@ -84,6 +88,9 @@ void main() async {
         ),
         ChangeNotifierProvider<CampaignCatalogProvider>(
           create: (_) => CampaignCatalogProvider(campaignRepository),
+        ),
+        ChangeNotifierProvider<AccommodationProvider>(
+          create: (_) => AccommodationProvider(accommodationRepository),
         ),
       ],
       child: const HajjkApp(),

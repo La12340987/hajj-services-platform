@@ -214,7 +214,7 @@ class _AccommodationScreenState extends State<AccommodationScreen> {
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               itemCount: provider.items.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 14),
+                              separatorBuilder: (_, _) => const SizedBox(height: 14),
                               itemBuilder: (context, index) {
                                 return AccommodationCard(item: provider.items[index]);
                               },

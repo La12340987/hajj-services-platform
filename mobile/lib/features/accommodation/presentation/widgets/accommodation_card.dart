@@ -331,13 +331,17 @@ class AccommodationCard extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.7),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      context.tr('accommodation.no_image_placeholder'),
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: Text(
+                        context.tr('accommodation.no_image_placeholder'),
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 11,
+                          color: Colors.white.withValues(alpha: 0.8),
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],

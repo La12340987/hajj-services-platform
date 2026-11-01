@@ -234,3 +234,4 @@ class AccommodationProvider extends ChangeNotifier {
   /// Retry after error
   Future<void> retry() => loadAccommodations(isRefresh: false);
 }
+

@@ -96,3 +96,4 @@ class _AccommodationSearchBarState extends State<AccommodationSearchBar> {
     );
   }
 }
+
