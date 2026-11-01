@@ -1,0 +1,136 @@
+/* ========================================================
+   Arabic RTL Specific Styling - Cairo Font
+   ======================================================== */
+
+body {
+  font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+  direction: rtl;
+  text-align: right;
+}
+
+/* RTL layout adjustments */
+.brand-logo {
+  flex-direction: row;
+}
+
+.nav-actions {
+  flex-direction: row;
+}
+
+.btn {
+  letter-spacing: 0;
+}
+
+/* RTL Drawer & Comparison Sticky */
+.mobile-drawer-overlay {
+  justify-content: flex-start;
+}
+
+.mobile-drawer-content {
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.2);
+}
+
+.comparison-table th:first-child,
+.comparison-table td:first-child,
+.comparison-matrix th.sticky-attr,
+.comparison-matrix td.sticky-attr {
+  position: sticky;
+  right: 0;
+  left: auto;
+  box-shadow: -4px 0 10px rgba(0, 0, 0, 0.04);
+}
+
+
+/* Arabic Hero Typography & Alignment */
+.hero-slide-content {
+  text-align: right;
+  max-width: 780px;
+}
+
+.hero-slide-title {
+  font-size: clamp(2rem, 3.6vw, 3.15rem);
+  line-height: 1.25;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.hero-title-highlight {
+  display: block;
+  font-weight: 900;
+  margin-top: 0.35rem;
+  color: var(--color-gold-light);
+}
+
+.hero-slide-desc {
+  max-width: 660px;
+  font-size: clamp(0.98rem, 1.2vw, 1.15rem);
+  line-height: 1.75;
+}
+
+.hero-slide-ctas {
+  justify-content: flex-start;
+}
+
+@media (max-width: 1024px) {
+  .hero-slide-content {
+    max-width: 660px;
+  }
+  .hero-slide-title {
+    font-size: clamp(1.55rem, 2.6vw, 2.1rem);
+    line-height: 1.28;
+  }
+  .hero-slide-desc {
+    font-size: clamp(0.9rem, 1.3vw, 1rem);
+    line-height: 1.6;
+    max-width: 560px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hero-slide-content {
+    max-width: 100%;
+  }
+  .hero-slide-title {
+    font-size: clamp(1.22rem, 5.2vw, 1.55rem);
+    line-height: 1.3;
+  }
+  .hero-slide-desc {
+    font-size: clamp(0.82rem, 3.2vw, 0.9rem);
+    line-height: 1.55;
+    max-width: 100%;
+  }
+}
+
+/* Card Content Parity */
+.benefit-content,
+.core-service-body,
+.campaign-card-header,
+.campaign-card-body,
+.accommodation-card-header,
+.accommodation-card-body,
+.transport-card-header,
+.transport-card-body,
+.meal-card-header,
+.meal-card-body {
+  text-align: right;
+}
+
+/* Discovery Panel & Campaign Console Arabic Alignment */
+.discovery-label,
+.discovery-label span,
+.console-label,
+.console-label span {
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .benefit-card,
+  .benefit-content,
+  .core-service-card,
+  .core-service-body,
+  .core-service-footer,
+  .core-service-link,
+  .feature-card {
+    text-align: center;
+  }
+}

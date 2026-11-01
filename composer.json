@@ -1,0 +1,19 @@
+{
+  "name": "hajj/platform",
+  "autoload": {
+    "psr-4": {
+      "HajjPlatform\\Core\\": "backend/core/",
+      "HajjPlatform\\Controllers\\": "backend/controllers/",
+      "HajjPlatform\\Lang\\": "backend/lang/",
+      "HajjPlatform\\Middleware\\": "backend/middleware/",
+      "HajjPlatform\\Repositories\\": "backend/repositories/",
+      "HajjPlatform\\Services\\": "backend/services/"
+    },
+    "files": [
+      "backend/helpers/json.php",
+      "backend/helpers/security.php",
+      "backend/helpers/url.php",
+      "backend/helpers/i18n.php"
+    ]
+  }
+}

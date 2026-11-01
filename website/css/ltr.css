@@ -1,0 +1,163 @@
+/* ========================================================
+   English LTR Specific Styling - Inter Font
+   ======================================================== */
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  direction: ltr;
+  text-align: left;
+}
+
+/* LTR layout adjustments */
+.brand-logo {
+  flex-direction: row;
+}
+
+.nav-actions {
+  flex-direction: row;
+}
+
+/* LTR Drawer & Comparison Sticky */
+.mobile-drawer-overlay {
+  justify-content: flex-start;
+}
+
+.mobile-drawer-content {
+  box-shadow: 10px 0 30px rgba(0, 0, 0, 0.2);
+  text-align: left;
+}
+
+.comparison-table th:first-child,
+.comparison-table td:first-child,
+.comparison-matrix th.sticky-attr,
+.comparison-matrix td.sticky-attr {
+  position: sticky;
+  left: 0;
+  right: auto;
+  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.04);
+}
+
+
+/* English Hero Typography Parity & Refinement (Task #3) */
+.hero-slide-content {
+  text-align: left;
+  max-width: 860px;
+}
+
+.hero-slide-title {
+  font-size: clamp(1.95rem, 3.6vw, 3.1rem);
+  line-height: 1.22;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.hero-title-highlight {
+  display: block;
+  font-size: 1em;
+  font-weight: 800;
+  margin-top: 0.35rem;
+  line-height: 1.2;
+  text-wrap: balance;
+  color: var(--color-gold-light);
+}
+
+.hero-slide-desc {
+  max-width: 700px;
+  font-size: clamp(0.98rem, 1.2vw, 1.15rem);
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.hero-slide-ctas {
+  justify-content: flex-start;
+}
+
+@media (max-width: 1024px) {
+  .hero-slide-content {
+    max-width: 660px;
+  }
+  .hero-slide-title {
+    font-size: clamp(1.55rem, 2.6vw, 2rem);
+    line-height: 1.25;
+  }
+  .hero-slide-desc {
+    font-size: clamp(0.9rem, 1.3vw, 1rem);
+    line-height: 1.6;
+    max-width: 560px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hero-slide-content {
+    max-width: 100%;
+  }
+  .hero-slide-title {
+    font-size: clamp(1.22rem, 5vw, 1.55rem);
+    line-height: 1.28;
+  }
+  .hero-slide-desc {
+    font-size: clamp(0.82rem, 3.2vw, 0.9rem);
+    line-height: 1.5;
+    max-width: 100%;
+  }
+}
+
+/* Discovery Panel English Alignment */
+.discovery-panel-header {
+  text-align: left;
+}
+
+.discovery-label {
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.discovery-label span {
+  white-space: nowrap;
+}
+
+/* Campaign Console English Alignment */
+.console-label {
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.console-label span {
+  white-space: nowrap;
+}
+
+/* Footer English Alignment */
+.footer-col-title {
+  text-align: left;
+}
+
+.footer-links-list {
+  text-align: left;
+}
+
+/* Card Content Parity */
+.benefit-content,
+.core-service-body,
+.campaign-card-header,
+.campaign-card-body,
+.accommodation-card-header,
+.accommodation-card-body,
+.transport-card-header,
+.transport-card-body,
+.meal-card-header,
+.meal-card-body {
+  text-align: left;
+}
+
+@media (max-width: 767px) {
+  .benefit-card,
+  .benefit-content,
+  .core-service-card,
+  .core-service-body,
+  .core-service-footer,
+  .core-service-link,
+  .feature-card {
+    text-align: center;
+  }
+}

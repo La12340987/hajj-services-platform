@@ -1,0 +1,486 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Hajjk Platform - Admin Meals & Catering Management
+ * Approved Visual Identity: No-Hero, 6 Real KPI Cards, Filters, Meals Table / Truthful Empty State
+ */
+
+require_once dirname(__DIR__) . '/bootstrap.php';
+
+use HajjPlatform\Repositories\AdminMealRepository;
+use HajjPlatform\Services\AdminMealService;
+
+// Protected: Admin role strictly enforced by shared bootstrap
+$activeAdminPage = 'meals';
+$siteTitle = $isRtl ? 'إدارة الوجبات والإعاشة | لوحة تحكم حجك' : 'Meals & Catering Management | Hajjk Admin';
+
+// Sanitize query filter parameters
+$search = trim((string)($_GET['search'] ?? ''));
+$campaignId = trim((string)($_GET['campaign_id'] ?? 'all'));
+$mealTypeId = trim((string)($_GET['type_id'] ?? 'all'));
+$mealCategory = trim((string)($_GET['category'] ?? 'all'));
+$verificationStatus = trim((string)($_GET['verification'] ?? 'all'));
+$page = max(1, (int)($_GET['page'] ?? 1));
+$perPage = 15;
+
+$filters = [
+    'search'              => $search,
+    'campaign_id'         => $campaignId,
+    'meal_type_id'        => $mealTypeId,
+    'meal_category'       => $mealCategory,
+    'verification_status' => $verificationStatus,
+];
+
+// Fetch authentic meals dataset through dedicated service
+$mealService = new AdminMealService();
+$data = $mealService->getMealManagementData($filters, $page, $perPage);
+
+$counts = $data['counts'] ?? [];
+$mealTypes = $data['meal_types'] ?? [];
+$campaignsList = $data['campaigns'] ?? [];
+$mealRecords = $data['meals'] ?? [];
+$total = $data['total'] ?? 0;
+$totalPages = $data['totalPages'] ?? 0;
+
+$hasActiveFilters = ($search !== '' || $campaignId !== 'all' || $mealTypeId !== 'all' || $mealCategory !== 'all' || $verificationStatus !== 'all');
+
+// Helper to build preserved pagination URLs with active filters
+function mealPaginationUrl(int $pageNum, array $currentFilters): string {
+    $params = ['page' => $pageNum];
+    if (!empty($currentFilters['search'])) $params['search'] = $currentFilters['search'];
+    if (!empty($currentFilters['campaign_id']) && $currentFilters['campaign_id'] !== 'all') $params['campaign_id'] = $currentFilters['campaign_id'];
+    if (!empty($currentFilters['meal_type_id']) && $currentFilters['meal_type_id'] !== 'all') $params['type_id'] = $currentFilters['meal_type_id'];
+    if (!empty($currentFilters['meal_category']) && $currentFilters['meal_category'] !== 'all') $params['category'] = $currentFilters['meal_category'];
+    if (!empty($currentFilters['verification_status']) && $currentFilters['verification_status'] !== 'all') $params['verification'] = $currentFilters['verification_status'];
+    return base_url('website/admin/meals/index.php?' . http_build_query($params));
+}
+
+// Localized meal category mapping
+$mealCategoryLabels = [
+    'fresh_buffet' => ['ar' => 'بوفيه مفتوح طازج', 'en' => 'Fresh Buffet'],
+    'packaged'     => ['ar' => 'وجبات مغلفة', 'en' => 'Packaged Meals'],
+    'snack_box'    => ['ar' => 'صندوق وجبات خفيفة', 'en' => 'Snack Box'],
+    'other'        => ['ar' => 'نمط آخر', 'en' => 'Other Category'],
+];
+
+// Localized verification status mapping
+$verificationLabels = [
+    'verified'    => ['ar' => 'موثق', 'en' => 'Verified', 'class' => 'status-published'],
+    'submitted'   => ['ar' => 'قيد المراجعة', 'en' => 'Under Review', 'class' => 'status-submitted'],
+    'unverified'  => ['ar' => 'غير موثق', 'en' => 'Unverified', 'class' => 'status-draft'],
+    'conflicting' => ['ar' => 'محل تعارض', 'en' => 'Conflicting', 'class' => 'status-disputed'],
+    'expired'     => ['ar' => 'منتهي الصلاحية', 'en' => 'Expired', 'class' => 'status-archived'],
+    'rejected'    => ['ar' => 'مرفوض', 'en' => 'Rejected', 'class' => 'status-rejected'],
+];
+
+require_once dirname(__DIR__) . '/includes/layout-start.php';
+?>
+
+<div class="admin-content-container">
+    <!-- 1. Header Bar: Compact Breadcrumb + Page Title + Emerald Action -->
+    <header class="admin-page-header">
+        <div class="admin-header-title-block">
+            <!-- Breadcrumb Navigation -->
+            <nav class="admin-breadcrumb" aria-label="<?= $isRtl ? 'مسار التنقل' : 'Breadcrumb' ?>">
+                <a href="<?= base_url('website/admin/index.php') ?>"><?= $isRtl ? 'الرئيسية' : 'Dashboard' ?></a>
+                <span class="admin-breadcrumb-sep">/</span>
+                <span class="admin-breadcrumb-current"><?= $isRtl ? 'الوجبات والإعاشة' : 'Meals & Catering' ?></span>
+            </nav>
+
+            <!-- Page Title Row -->
+            <div class="admin-page-title-row">
+                <div class="admin-page-title-icon">
+                    <?= icon('utensils', 'icon-sm') ?>
+                </div>
+                <h1 class="admin-page-title"><?= $isRtl ? 'إدارة الوجبات والإعاشة' : 'Meals & Catering Management' ?></h1>
+            </div>
+            <p class="admin-page-desc">
+                <?= $isRtl ? 'مراجعة وإدارة بيانات الوجبات والإعاشة المرتبطة بالحملات والتحقق منها.' : 'Review and manage meal and catering records linked to campaigns and verify them.' ?>
+            </p>
+        </div>
+
+        <!-- Primary Action -->
+        <div class="admin-header-actions">
+            <button type="button" class="admin-btn admin-btn-emerald" title="<?= $isRtl ? 'إضافة سجل إعاشة — سيتم تفعيل معالج الإدخال في مرحلة الإدخال الإداري' : 'Add catering wizard is ready for input' ?>" style="cursor: pointer;" onclick="alert('<?= $isRtl ? 'معالج إضافة سجل إعاشة قيد التجهيز وسيتم تفعيله بالكامل مع شاشات الإدخال الإداري.' : 'Add catering record wizard is being prepared for direct administrator inputs.' ?>')">
+                <?= icon('plus', 'icon-xs') ?>
+                <span><?= $isRtl ? 'إضافة سجل إعاشة' : 'Add Catering Record' ?></span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 2. Six Real KPI Cards (One Row on Large Desktop) -->
+    <section class="admin-metrics-grid" aria-label="<?= $isRtl ? 'مؤشرات الوجبات والإعاشة' : 'Meals Key Indicators' ?>">
+        <!-- Card 1: Total Catering Records -->
+        <div class="admin-metric-card">
+            <div class="metric-icon-box metric-icon-emerald">
+                <?= icon('utensils', 'icon-md') ?>
+            </div>
+            <div class="metric-info">
+                <span class="metric-count"><?= number_format($counts['total'] ?? 0) ?></span>
+                <span class="metric-label"><?= $isRtl ? 'إجمالي سجلات الإعاشة' : 'Total Catering' ?></span>
+            </div>
+        </div>
+
+        <!-- Card 2: Breakfast Records -->
+        <div class="admin-metric-card">
+            <div class="metric-icon-box metric-icon-gold">
+                <?= icon('sun', 'icon-md') ?>
+            </div>
+            <div class="metric-info">
+                <span class="metric-count"><?= number_format($counts['breakfast'] ?? 0) ?></span>
+                <span class="metric-label"><?= $isRtl ? 'الإفطار' : 'Breakfast' ?></span>
+            </div>
+        </div>
+
+        <!-- Card 3: Lunch Records -->
+        <div class="admin-metric-card">
+            <div class="metric-icon-box metric-icon-blue">
+                <?= icon('utensils', 'icon-md') ?>
+            </div>
+            <div class="metric-info">
+                <span class="metric-count"><?= number_format($counts['lunch'] ?? 0) ?></span>
+                <span class="metric-label"><?= $isRtl ? 'الغداء' : 'Lunch' ?></span>
+            </div>
+        </div>
+
+        <!-- Card 4: Dinner Records -->
+        <div class="admin-metric-card">
+            <div class="metric-icon-box" style="background: rgba(99, 102, 241, 0.08); color: #6366F1; border: 1px solid rgba(99, 102, 241, 0.2);">
+                <?= icon('moon', 'icon-md') ?>
+            </div>
+            <div class="metric-info">
+                <span class="metric-count"><?= number_format($counts['dinner'] ?? 0) ?></span>
+                <span class="metric-label"><?= $isRtl ? 'العشاء' : 'Dinner' ?></span>
+            </div>
+        </div>
+
+        <!-- Card 5: Refreshments & Beverages -->
+        <div class="admin-metric-card">
+            <div class="metric-icon-box" style="background: rgba(16, 185, 129, 0.08); color: #10B981; border: 1px solid rgba(16, 185, 129, 0.2);">
+                <?= icon('sparkles', 'icon-md') ?>
+            </div>
+            <div class="metric-info">
+                <span class="metric-count"><?= number_format($counts['refreshment'] ?? 0) ?></span>
+                <span class="metric-label"><?= $isRtl ? 'الوجبات الخفيفة والمشروبات' : 'Refreshments' ?></span>
+            </div>
+        </div>
+
+        <!-- Card 6: Verified Records -->
+        <div class="admin-metric-card">
+            <div class="metric-icon-box metric-icon-emerald">
+                <?= icon('shield-check', 'icon-md') ?>
+            </div>
+            <div class="metric-info">
+                <span class="metric-count"><?= number_format($counts['verified'] ?? 0) ?></span>
+                <span class="metric-label"><?= $isRtl ? 'السجلات الموثقة' : 'Verified Records' ?></span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. Search & Filter Toolbar -->
+    <section class="admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
+        <form method="GET" action="<?= base_url('website/admin/meals/index.php') ?>" class="toolbar-form" role="search">
+            <div class="toolbar-main-row">
+                <!-- Search Input -->
+                <div class="toolbar-search-box">
+                    <span class="toolbar-search-icon">
+                        <?= icon('search', 'icon-sm') ?>
+                    </span>
+                    <input 
+                        type="search" 
+                        name="search" 
+                        class="toolbar-search-input" 
+                        value="<?= e($search) ?>" 
+                        placeholder="<?= $isRtl ? 'البحث في الوجبات، الحملات، الشركات، الملاحظات الغذائية...' : 'Search meals, campaigns, companies, dietary notes...' ?>"
+                        aria-label="<?= $isRtl ? 'البحث في الوجبات' : 'Search meals' ?>"
+                        autocomplete="off"
+                    >
+                </div>
+
+                <!-- Filter Dropdowns Cluster -->
+                <div class="toolbar-filter-cluster">
+                    <!-- Meal Type Filter (Real DB Types: Breakfast, Lunch, Dinner, Refreshments) -->
+                    <select name="type_id" class="admin-select" aria-label="<?= $isRtl ? 'نوع الوجبة' : 'Meal Type' ?>">
+                        <option value="all" <?= $mealTypeId === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة أوقات الوجبات' : 'All Meal Types' ?></option>
+                        <?php foreach ($mealTypes as $mt): ?>
+                            <option value="<?= (int)$mt['id'] ?>" <?= (string)$mealTypeId === (string)$mt['id'] ? 'selected' : '' ?>>
+                                <?= e($isRtl ? $mt['name_ar'] : $mt['name_en']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <!-- Meal Category / Serving Pattern Filter -->
+                    <select name="category" class="admin-select" aria-label="<?= $isRtl ? 'نمط التقديم' : 'Serving Category' ?>">
+                        <option value="all" <?= $mealCategory === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة أنماط التقديم' : 'All Serving Categories' ?></option>
+                        <?php foreach ($mealCategoryLabels as $catKey => $catLabel): ?>
+                            <option value="<?= e($catKey) ?>" <?= $mealCategory === $catKey ? 'selected' : '' ?>>
+                                <?= e($isRtl ? $catLabel['ar'] : $catLabel['en']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <!-- Campaign Filter (If campaigns exist) -->
+                    <?php if (!empty($campaignsList)): ?>
+                        <select name="campaign_id" class="admin-select" aria-label="<?= $isRtl ? 'الحملة' : 'Campaign' ?>">
+                            <option value="all" <?= $campaignId === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة الحملات' : 'All Campaigns' ?></option>
+                            <?php foreach ($campaignsList as $camp): ?>
+                                <option value="<?= (int)$camp['id'] ?>" <?= (string)$campaignId === (string)$camp['id'] ? 'selected' : '' ?>>
+                                    <?= e($isRtl ? ($camp['campaign_name_ar'] ?: $camp['campaign_name_en']) : ($camp['campaign_name_en'] ?: $camp['campaign_name_ar'])) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+
+                    <!-- Verification Status Filter -->
+                    <select name="verification" class="admin-select" aria-label="<?= $isRtl ? 'حالة التحقق' : 'Verification Status' ?>">
+                        <option value="all" <?= $verificationStatus === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة حالات التحقق' : 'All Verification Statuses' ?></option>
+                        <?php foreach ($verificationLabels as $val => $lbl): ?>
+                            <option value="<?= e($val) ?>" <?= $verificationStatus === $val ? 'selected' : '' ?>>
+                                <?= e($isRtl ? $lbl['ar'] : $lbl['en']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <!-- Filter Submit Button -->
+                    <button type="submit" class="admin-btn admin-btn-gold">
+                        <?= icon('filter', 'icon-xs') ?>
+                        <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
+                    </button>
+
+                    <!-- Reset Filter Button -->
+                    <?php if ($hasActiveFilters): ?>
+                        <a href="<?= base_url('website/admin/meals/index.php') ?>" class="admin-btn admin-btn-outline" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
+                            <?= icon('refresh', 'icon-xs') ?>
+                            <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
+                        </a>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </form>
+    </section>
+
+    <!-- 4. Meals Records Table Card -->
+    <section class="admin-card" aria-label="<?= $isRtl ? 'جدول إدارة الوجبات والإعاشة' : 'Meals Records Table' ?>">
+        <div class="admin-card-header">
+            <div class="card-title-wrap">
+                <div class="card-title-icon">
+                    <?= icon('utensils', 'icon-sm') ?>
+                </div>
+                <h2 class="card-heading"><?= $isRtl ? 'قائمة الوجبات والإعاشة' : 'Meals & Catering Records' ?></h2>
+            </div>
+            <span class="status-pill status-submitted">
+                <?= number_format($total) ?> <?= $isRtl ? 'سجل' : 'records' ?>
+            </span>
+        </div>
+
+        <div class="admin-card-body" style="padding: 0;">
+            <?php if (!empty($mealRecords)): ?>
+                <div class="admin-table-container">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th><?= $isRtl ? 'الوجبة' : 'Meal' ?></th>
+                                <th><?= $isRtl ? 'الحملة المرتبطة' : 'Linked Campaign' ?></th>
+                                <th><?= $isRtl ? 'الشركة' : 'Company' ?></th>
+                                <th><?= $isRtl ? 'نوع الوجبة' : 'Meal Type' ?></th>
+                                <th><?= $isRtl ? 'نمط التقديم' : 'Serving Category' ?></th>
+                                <th><?= $isRtl ? 'وقت التقديم' : 'Serving Time' ?></th>
+                                <th><?= $isRtl ? 'الأيام المتاحة' : 'Days' ?></th>
+                                <th><?= $isRtl ? 'مشمول في السعر' : 'Included' ?></th>
+                                <th><?= $isRtl ? 'حالة التحقق' : 'Verification' ?></th>
+                                <th><?= $isRtl ? 'آخر تحديث' : 'Last Updated' ?></th>
+                                <th><?= $isRtl ? 'الإجراءات' : 'Actions' ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($mealRecords as $item): ?>
+                                <?php 
+                                    $mealName = $isRtl ? ($item['meal_name_ar'] ?: $item['meal_name_en']) : ($item['meal_name_en'] ?: $item['meal_name_ar']);
+                                    $campName = $isRtl ? ($item['campaign_name_ar'] ?: $item['campaign_name_en']) : ($item['campaign_name_en'] ?: $item['campaign_name_ar']);
+                                    $compName = $isRtl ? ($item['company_name_ar'] ?: $item['company_name_en']) : ($item['company_name_en'] ?: $item['company_name_ar']);
+                                    $typeName = $isRtl ? ($item['meal_type_name_ar'] ?: $item['meal_type_name_en']) : ($item['meal_type_name_en'] ?: $item['meal_type_name_ar']);
+                                    
+                                    $catKey = $item['meal_category'] ?? 'other';
+                                    $catTitle = $mealCategoryLabels[$catKey][$isRtl ? 'ar' : 'en'] ?? $catKey;
+
+                                    $verifKey = $item['verification_status'] ?? 'unverified';
+                                    $verifMeta = $verificationLabels[$verifKey] ?? [
+                                        'ar' => $verifKey, 
+                                        'en' => ucfirst(str_replace('_', ' ', $verifKey)), 
+                                        'class' => 'status-draft'
+                                    ];
+
+                                    $na = $isRtl ? 'غير متوفر' : 'Not available';
+                                    
+                                    $servingTime = !empty($item['serving_time']) ? e($item['serving_time']) : $na;
+                                    $daysAvailable = !empty($item['days_available']) ? e($item['days_available']) : $na;
+                                    
+                                    $included = ((int)($item['included_in_price'] ?? 1) === 1)
+                                        ? ($isRtl ? 'نعم (مشمول)' : 'Yes (Included)')
+                                        : ($isRtl ? 'برسوم إضافية' : 'Extra fee');
+
+                                    $updatedDate = !empty($item['updated_at']) 
+                                        ? date('Y-m-d', strtotime((string)$item['updated_at'])) 
+                                        : (!empty($item['created_at']) ? date('Y-m-d', strtotime((string)$item['created_at'])) : $na);
+                                ?>
+                                <tr>
+                                    <!-- Meal Identity -->
+                                    <td>
+                                        <div class="campaign-identity-cell">
+                                            <div class="campaign-avatar-box">
+                                                <?= icon('utensils', 'icon-sm') ?>
+                                            </div>
+                                            <div class="campaign-title-wrap">
+                                                <span class="campaign-name-title"><?= e($mealName) ?></span>
+                                                <?php if (!empty($item['dietary_notes'])): ?>
+                                                    <span class="campaign-company-subtitle"><?= e($item['dietary_notes']) ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                    </td>
+
+                                    <!-- Linked Campaign -->
+                                    <td>
+                                        <div class="campaign-title-wrap">
+                                            <span style="font-weight: 600; font-size: 0.88rem; color: var(--admin-text-main);"><?= e($campName ?: $na) ?></span>
+                                            <?php if (!empty($item['campaign_permit_number'])): ?>
+                                                <span style="font-size: 0.76rem; color: var(--admin-text-muted); font-family: monospace;">#<?= e($item['campaign_permit_number']) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+
+                                    <!-- Company -->
+                                    <td>
+                                        <span style="font-size: 0.85rem; color: var(--admin-text-muted);"><?= e($compName ?: $na) ?></span>
+                                    </td>
+
+                                    <!-- Meal Type -->
+                                    <td>
+                                        <span class="status-pill" style="background: var(--admin-bg-muted); color: var(--admin-text-main); font-weight: 600;">
+                                            <?= e($typeName ?: $na) ?>
+                                        </span>
+                                    </td>
+
+                                    <!-- Serving Category -->
+                                    <td>
+                                        <span style="font-size: 0.85rem; color: var(--admin-text-main); font-weight: 500;">
+                                            <?= e($catTitle) ?>
+                                        </span>
+                                    </td>
+
+                                    <!-- Serving Time -->
+                                    <td>
+                                        <span style="font-size: 0.85rem; color: <?= $servingTime === $na ? 'var(--admin-text-muted)' : 'var(--admin-text-main)' ?>;">
+                                            <?= e($servingTime) ?>
+                                        </span>
+                                    </td>
+
+                                    <!-- Days Available -->
+                                    <td>
+                                        <span style="font-size: 0.85rem; color: <?= $daysAvailable === $na ? 'var(--admin-text-muted)' : 'var(--admin-text-main)' ?>;">
+                                            <?= e($daysAvailable) ?>
+                                        </span>
+                                    </td>
+
+                                    <!-- Included In Price -->
+                                    <td>
+                                        <span style="font-size: 0.85rem; font-weight: 500; color: <?= ((int)($item['included_in_price'] ?? 1) === 1) ? 'var(--admin-emerald)' : 'var(--admin-gold-dark)' ?>;">
+                                            <?= e($included) ?>
+                                        </span>
+                                    </td>
+
+                                    <!-- Verification Status -->
+                                    <td>
+                                        <span class="status-pill <?= e($verifMeta['class']) ?>">
+                                            <?= e($isRtl ? $verifMeta['ar'] : $verifMeta['en']) ?>
+                                        </span>
+                                    </td>
+
+                                    <!-- Last Updated -->
+                                    <td>
+                                        <span style="font-size: 0.82rem; color: var(--admin-text-muted); white-space: nowrap;">
+                                            <?= e($updatedDate) ?>
+                                        </span>
+                                    </td>
+
+                                    <!-- Actions -->
+                                    <td>
+                                        <a href="<?= base_url('website/admin/meals/view.php?id=' . (int)$item['id']) ?>" class="admin-btn admin-btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;" title="<?= $isRtl ? 'عرض تفاصيل الوجبة والتحقق' : 'View meal details' ?>">
+                                            <?= icon('eye', 'icon-xs') ?>
+                                            <span><?= $isRtl ? 'عرض' : 'View' ?></span>
+                                        </a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Server-Side Pagination Bar -->
+                <?php if ($totalPages > 1): ?>
+                    <div class="admin-pagination-container">
+                        <div class="pagination-counter">
+                            <?= $isRtl 
+                                ? 'عرض ' . ((($page - 1) * $perPage) + 1) . ' إلى ' . min($total, $page * $perPage) . ' من إجمالي ' . number_format($total) . ' سجل إعاشة'
+                                : 'Showing ' . ((($page - 1) * $perPage) + 1) . ' to ' . min($total, $page * $perPage) . ' of ' . number_format($total) . ' catering records'
+                            ?>
+                        </div>
+
+                        <nav class="pagination-controls" aria-label="<?= $isRtl ? 'صفحات النتائج' : 'Pagination' ?>">
+                            <!-- Previous Page -->
+                            <a href="<?= mealPaginationUrl(max(1, $page - 1), $filters) ?>" class="pagination-btn <?= $page <= 1 ? 'is-disabled' : '' ?>" aria-label="<?= $isRtl ? 'الصفحة السابقة' : 'Previous Page' ?>">
+                                <?= icon($isRtl ? 'chevron-right' : 'chevron-left', 'icon-xs') ?>
+                            </a>
+
+                            <!-- Page Numbers -->
+                            <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                                <?php if ($p === 1 || $p === $totalPages || ($p >= $page - 1 && $p <= $page + 1)): ?>
+                                    <a href="<?= mealPaginationUrl($p, $filters) ?>" class="pagination-btn <?= $p === $page ? 'is-active' : '' ?>">
+                                        <?= $p ?>
+                                    </a>
+                                <?php elseif ($p === $page - 2 || $p === $page + 2): ?>
+                                    <span class="pagination-btn" style="border: none; background: transparent;">...</span>
+                                <?php endif; ?>
+                            <?php endfor; ?>
+
+                            <!-- Next Page -->
+                            <a href="<?= mealPaginationUrl(min($totalPages, $page + 1), $filters) ?>" class="pagination-btn <?= $page >= $totalPages ? 'is-disabled' : '' ?>" aria-label="<?= $isRtl ? 'الصفحة التالية' : 'Next Page' ?>">
+                                <?= icon($isRtl ? 'chevron-left' : 'chevron-right', 'icon-xs') ?>
+                            </a>
+                        </nav>
+                    </div>
+                <?php endif; ?>
+
+            <?php else: ?>
+                <!-- Table Area Truthful Empty State -->
+                <div class="admin-empty-state">
+                    <div class="empty-icon-wrap">
+                        <?= icon('utensils', 'icon-md') ?>
+                    </div>
+                    <h3 class="empty-title"><?= $isRtl ? 'لا توجد سجلات إعاشة حتى الآن.' : 'No catering records registered yet.' ?></h3>
+                    <p class="empty-desc">
+                        <?= $hasActiveFilters
+                            ? ($isRtl ? 'لم يتم العثور على أية سجلات إعاشة تطابق معايير التصفية والبحث الحالية.' : 'No catering records matched the current search and filter criteria.')
+                            : ($isRtl ? 'ستظهر هنا بيانات الوجبات والإعاشة عند إضافتها أو استلامها من الحملات.' : 'Meals and catering records will appear here once submitted by campaigns or added by administrators.')
+                        ?>
+                    </p>
+                    <div style="margin-top: 1rem; display: flex; align-items: center; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+                        <button type="button" class="admin-btn admin-btn-emerald" onclick="alert('<?= $isRtl ? 'معالج إضافة سجل إعاشة قيد التجهيز وسيتم تفعيله بالكامل مع شاشات الإدخال الإداري.' : 'Add catering record wizard is being prepared for direct administrator inputs.' ?>')">
+                            <?= icon('plus', 'icon-xs') ?>
+                            <span><?= $isRtl ? 'إضافة سجل إعاشة' : 'Add Catering Record' ?></span>
+                        </button>
+                        <?php if ($hasActiveFilters): ?>
+                            <a href="<?= base_url('website/admin/meals/index.php') ?>" class="admin-btn admin-btn-outline">
+                                <?= icon('refresh', 'icon-xs') ?>
+                                <span><?= $isRtl ? 'إعادة ضبط البحث' : 'Clear Filters' ?></span>
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+    </section>
+</div>
+
+<?php require_once dirname(__DIR__) . '/includes/layout-end.php'; ?>

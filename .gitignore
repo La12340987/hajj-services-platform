@@ -1,0 +1,30 @@
+# Environment file
+.env
+
+# Dependencies
+/vendor/
+
+# Uploads & Temp files
+/website/uploads/*
+!/website/uploads/.gitkeep
+
+# IDE & Editor caches
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Logs & Dumps
+*.log
+*.sql.gz
+
+
+# Mobile local machine-specific environment configurations
+mobile/env/*.local.json
+mobile/env/dev.local.json
+
+# Local experiments and temporary scripts
+/scratch/
