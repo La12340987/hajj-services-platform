@@ -1,0 +1,14 @@
+DirectoryIndex index.php
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "(^\.(env|git|htaccess)|\.(sql|log|bak|dump|jks|keystore|dpapi|ini)$)">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "(^\.(env|git|htaccess)|\.(sql|log|bak|dump|jks|keystore|dpapi|ini)$)">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>

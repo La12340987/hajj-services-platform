@@ -52,4 +52,48 @@ class AdminMealService extends BaseService
     {
         return $this->repository->findById($id);
     }
+
+    /**
+     * Create meal record with optional image upload.
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $files
+     * @param int $adminUserId
+     * @param string|null $ipAddress
+     * @param string|null $userAgent
+     * @return array{success: bool, message?: string, id?: int}
+     */
+    public function createMeal(
+        array $input,
+        array $files,
+        int $adminUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): array {
+        $result = $this->repository->createMeal($input, $adminUserId, $ipAddress, $userAgent);
+        if (!$result['success'] || empty($result['id'])) {
+            return $result;
+        }
+
+        $mealId = (int)$result['id'];
+        $campaignId = (int)$result['campaign_id'];
+
+        if (isset($files['meal_image']) && is_array($files['meal_image']) && ($files['meal_image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            require_once dirname(__DIR__) . '/services/MediaService.php';
+            $mediaService = new MediaService();
+            // Note canonical entity spelling: campaign_meal
+            $mediaService->handleUpload(
+                $campaignId,
+                'campaign_meal',
+                $mealId,
+                'meal',
+                $files['meal_image'],
+                ['alt_ar' => 'صورة الوجبة - ' . ($input['meal_name_ar'] ?? '')],
+                $adminUserId,
+                false
+            );
+        }
+
+        return $result;
+    }
 }

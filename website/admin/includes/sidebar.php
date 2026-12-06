@@ -63,6 +63,14 @@ $userInitials = mb_substr($user['full_name'] ?? 'م', 0, 1, 'UTF-8');
                     </a>
                 </li>
                 <li>
+                    <a href="<?= base_url('website/admin/campaigns/categories.php') ?>" class="nav-link-item <?= $activePage === 'campaign_categories' ? 'is-active' : '' ?>">
+                        <span class="nav-link-content">
+                            <?= icon('tag', 'icon-sm') ?>
+                            <span><?= $isRtl ? 'تصنيفات الحملات' : 'Campaign Categories' ?></span>
+                        </span>
+                    </a>
+                </li>
+                <li>
                     <a href="<?= base_url('website/admin/accommodation/index.php') ?>" class="nav-link-item <?= $activePage === 'accommodation' ? 'is-active' : '' ?>">
                         <span class="nav-link-content">
                             <?= icon('building', 'icon-sm') ?>
@@ -83,6 +91,14 @@ $userInitials = mb_substr($user['full_name'] ?? 'م', 0, 1, 'UTF-8');
                         <span class="nav-link-content">
                             <?= icon('utensils', 'icon-sm') ?>
                             <span><?= $isRtl ? 'الوجبات والإعاشة' : 'Meals & Catering' ?></span>
+                        </span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= base_url('website/admin/services/index.php') ?>" class="nav-link-item <?= $activePage === 'services' ? 'is-active' : '' ?>">
+                        <span class="nav-link-content">
+                            <?= icon('sparkles', 'icon-sm') ?>
+                            <span><?= $isRtl ? 'الخدمات الإضافية' : 'Additional Services' ?></span>
                         </span>
                     </a>
                 </li>
@@ -162,6 +178,27 @@ $userInitials = mb_substr($user['full_name'] ?? 'م', 0, 1, 'UTF-8');
                         <?php endif; ?>
                     </a>
                 </li>
+                <?php
+                    $newMessagesCount = $counts['new_messages'] ?? null;
+                    if ($newMessagesCount === null) {
+                        try {
+                            $newMessagesCount = (new \HajjPlatform\Repositories\AdminMessageRepository())->getNewCount();
+                        } catch (\Throwable) {
+                            $newMessagesCount = 0;
+                        }
+                    }
+                ?>
+                <li>
+                    <a href="<?= base_url('website/admin/messages/index.php') ?>" class="nav-link-item <?= $activePage === 'messages' ? 'is-active' : '' ?>">
+                        <span class="nav-link-content">
+                            <?= icon('mail', 'icon-sm') ?>
+                            <span><?= $isRtl ? 'الرسائل' : 'Messages' ?></span>
+                        </span>
+                        <?php if ((int)$newMessagesCount > 0): ?>
+                            <span class="nav-badge-pill"><?= (int)$newMessagesCount ?></span>
+                        <?php endif; ?>
+                    </a>
+                </li>
                 <li>
                     <a href="<?= base_url('website/admin/users/index.php') ?>" class="nav-link-item <?= $activePage === 'users' ? 'is-active' : '' ?>">
                         <span class="nav-link-content">
@@ -204,6 +241,14 @@ $userInitials = mb_substr($user['full_name'] ?? 'م', 0, 1, 'UTF-8');
         <div class="nav-section-group">
             <div class="nav-section-title"><?= $isRtl ? 'الإعدادات والنظام' : 'System & Settings' ?></div>
             <ul class="nav-group-list">
+                <li>
+                    <a href="<?= base_url('website/admin/audit-logs/index.php') ?>" class="nav-link-item <?= $activePage === 'audit_logs' ? 'is-active' : '' ?>">
+                        <span class="nav-link-content">
+                            <?= icon('shield-check', 'icon-sm') ?>
+                            <span><?= $isRtl ? 'سجل التدقيق الإداري' : 'Audit Logs' ?></span>
+                        </span>
+                    </a>
+                </li>
                 <li>
                     <a href="<?= base_url('website/admin/settings/index.php') ?>" class="nav-link-item <?= $activePage === 'settings' ? 'is-active' : '' ?>">
                         <span class="nav-link-content">

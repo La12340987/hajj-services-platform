@@ -1,3 +1,7 @@
+import java.io.File
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -20,21 +24,65 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.hajjk.app.hajjk_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    val keystoreProperties = Properties()
+    val keystorePropertiesFile = rootProject.file("key.properties")
+    val isReleaseTaskRequested = gradle.startParameter.taskNames.any {
+        it.contains("release", ignoreCase = true)
+    }
+
+    if (keystorePropertiesFile.exists()) {
+        FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+    } else if (isReleaseTaskRequested) {
+        throw GradleException(
+            "Missing android/key.properties. Production release builds require permanent release signing credentials."
+        )
+    }
+
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                val storeFileProp = keystoreProperties.getProperty("storeFile")?.trim().orEmpty()
+                val storePassProp = keystoreProperties.getProperty("storePassword")
+                val keyAliasProp = keystoreProperties.getProperty("keyAlias")?.trim().orEmpty()
+                val keyPassProp = keystoreProperties.getProperty("keyPassword")
+
+                if (storeFileProp.isEmpty() ||
+                    storePassProp.isNullOrEmpty() ||
+                    keyAliasProp.isEmpty() ||
+                    keyPassProp.isNullOrEmpty()
+                ) {
+                    throw GradleException(
+                        "android/key.properties must define storeFile, storePassword, keyAlias, and keyPassword."
+                    )
+                }
+
+                val candidateFile = File(storeFileProp).let {
+                    if (it.isAbsolute) it else rootProject.file(storeFileProp)
+                }
+                if (!candidateFile.exists()) {
+                    throw GradleException(
+                        "Release keystore not found at: ${candidateFile.absolutePath}"
+                    )
+                }
+
+                storeFile = candidateFile
+                storePassword = storePassProp
+                keyAlias = keyAliasProp
+                keyPassword = keyPassProp
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

@@ -29,14 +29,16 @@ $minPrice = isset($_GET['min_price']) && is_numeric($_GET['min_price']) ? (float
 $maxPrice = isset($_GET['max_price']) && is_numeric($_GET['max_price']) ? (float)$_GET['max_price'] : null;
 $sort = trim((string)($_GET['sort'] ?? 'updated'));
 $page = max(1, (int)($_GET['page'] ?? 1));
+$seasonFilter = trim((string)($_GET['season'] ?? $_GET['season_year'] ?? 'current'));
 
 // Reference dropdown options
 $pdo = Database::getConnection();
-$categories = $pdo->query("SELECT id, name_ar, name_en FROM campaign_categories ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+$categories = $pdo->query("SELECT id, name_ar, name_en FROM campaign_categories WHERE is_active = 1 ORDER BY sort_order ASC, name_ar ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
 $housingLocations = $housingRepo->getLocations();
 $transportModes = $transportRepo->getModes();
 $mealTypes = $mealRepo->getTypes();
 $departureCities = $campaignService->getDepartureCities();
+$availableSeasons = (new \HajjPlatform\Repositories\CampaignRepository())->getAvailableSeasons();
 
 $filters = [
     'search' => $search,
@@ -47,10 +49,10 @@ $filters = [
     'meal_type_id' => $mealTypeId,
     'min_price' => $minPrice,
     'max_price' => $maxPrice,
-    'season_year' => $currentSeason
+    'season_year' => $seasonFilter,
 ];
 $activeFilters = array_filter($filters, fn($v) => $v !== null && $v !== '');
-$hasFiltersApplied = count($activeFilters) > 1 || !empty($search) || !empty($departureCity); // season_year is standard
+$hasFiltersApplied = count($activeFilters) > 1 || !empty($search) || !empty($departureCity) || ($seasonFilter !== 'current' && $seasonFilter !== (string)$currentSeason);
 
 $secondaryFilterCount = 0;
 if (!empty($housingLocationId)) {
@@ -124,6 +126,35 @@ $pagination = $catalog['pagination'];
                                 <option value="<?= (int)$cat['id'] ?>" <?= $categoryId === (int)$cat['id'] ? 'selected' : '' ?>>
                                     <?= e($locale === 'ar' ? $cat['name_ar'] : $cat['name_en']) ?>
                                 </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 3.1 Season Filter -->
+                <div class="console-field console-field-season">
+                    <label for="season-select" class="console-label">
+                        <?= icon('calendar', 'icon-xs') ?>
+                        <span><?= $locale === 'ar' ? 'موسم الحج' : 'Hajj Season' ?></span>
+                    </label>
+                    <div class="console-input-wrap">
+                        <select id="season-select" name="season" class="console-select" onchange="this.form.submit()" aria-label="<?= $locale === 'ar' ? 'موسم الحج' : 'Hajj Season' ?>">
+                            <option value="current" <?= ($seasonFilter === 'current' || $seasonFilter === (string)$currentSeason) ? 'selected' : '' ?>>
+                                <?= $locale === 'ar' ? 'الموسم الحالي (' . $currentSeason . 'م)' : 'Current Season (' . $currentSeason . ')' ?>
+                            </option>
+                            <option value="previous" <?= $seasonFilter === 'previous' ? 'selected' : '' ?>>
+                                <?= $locale === 'ar' ? 'المواسم السابقة (للاطلاع والمقارنة)' : 'Previous Seasons (Informational)' ?>
+                            </option>
+                            <option value="all" <?= $seasonFilter === 'all' ? 'selected' : '' ?>>
+                                <?= $locale === 'ar' ? 'جميع المواسم المتاحة' : 'All Available Seasons' ?>
+                            </option>
+                            <?php foreach ($availableSeasons as $s): ?>
+                                <?php $seasonYearVal = is_array($s) ? (int)($s['season_year'] ?? 0) : (int)$s; ?>
+                                <?php if ($seasonYearVal > 0 && $seasonYearVal !== (int)$currentSeason): ?>
+                                    <option value="<?= $seasonYearVal ?>" <?= $seasonFilter === (string)$seasonYearVal ? 'selected' : '' ?>>
+                                        <?= $locale === 'ar' ? 'موسم ' . $seasonYearVal . 'م (' . ($seasonYearVal - 579) . 'هـ)' : 'Season ' . $seasonYearVal ?>
+                                    </option>
+                                <?php endif; ?>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -340,7 +371,19 @@ $pagination = $catalog['pagination'];
                 </span>
                 <span class="results-season-badge">
                     <?= icon('kaaba', 'icon-xs') ?>
-                    <span><?= e(__('season.badge', ['year' => $currentSeason])) ?></span>
+                    <span>
+                        <?php
+                            if ($seasonFilter === 'all') {
+                                echo $locale === 'ar' ? 'جميع المواسم المتاحة' : 'All Available Seasons';
+                            } elseif ($seasonFilter === 'previous') {
+                                echo $locale === 'ar' ? 'المواسم السابقة (للاطلاع والمقارنة)' : 'Previous Seasons (Informational)';
+                            } elseif (is_numeric($seasonFilter) && (int)$seasonFilter !== (int)$currentSeason) {
+                                echo $locale === 'ar' ? 'موسم ' . (int)$seasonFilter . 'م' : 'Season ' . (int)$seasonFilter;
+                            } else {
+                                echo e(__('season.badge', ['year' => $currentSeason]));
+                            }
+                        ?>
+                    </span>
                 </span>
             </div>
             <div class="results-meta-right">
@@ -351,9 +394,17 @@ $pagination = $catalog['pagination'];
             </div>
         </div>
 
+        <?php
+            $userFavIds = [];
+            if (auth_check()) {
+                require_once dirname(__DIR__, 2) . '/backend/repositories/FavoriteRepository.php';
+                $favRepo = new \HajjPlatform\Repositories\FavoriteRepository();
+                $userFavIds = $favRepo->getFavoriteCampaignIds((int)auth_id());
+            }
+        ?>
         <div class="campaigns-grid">
             <?php foreach ($campaigns as $camp): ?>
-                <?= renderCampaignCard($camp, $locale) ?>
+                <?= renderCampaignCard($camp, $locale, in_array((int)$camp['id'], $userFavIds, true)) ?>
             <?php endforeach; ?>
         </div>
 

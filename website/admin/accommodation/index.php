@@ -103,12 +103,19 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
         <!-- Primary Action -->
         <div class="admin-header-actions">
-            <button type="button" class="admin-btn admin-btn-emerald" title="<?= $isRtl ? 'إضافة سجل سكن — سيتم تفعيل معالج الإدخال في مرحلة الإدخال الإداري' : 'Add accommodation wizard is ready for input' ?>" style="cursor: pointer;" onclick="alert('<?= $isRtl ? 'معالج إضافة سجل سكن قيد التجهيز وسيتم تفعيله بالكامل مع شاشات الإدخال الإداري.' : 'Add accommodation record wizard is being prepared for direct administrator inputs.' ?>')">
+            <a href="<?= base_url('website/admin/accommodation/create.php') ?>" class="admin-btn admin-btn-emerald" title="<?= $isRtl ? 'إضافة سجل سكن جديد' : 'Add accommodation record' ?>">
                 <?= icon('plus', 'icon-xs') ?>
                 <span><?= $isRtl ? 'إضافة سجل سكن' : 'Add Accommodation Record' ?></span>
-            </button>
+            </a>
         </div>
     </header>
+
+    <?php if (isset($_GET['created']) && $_GET['created'] === '1'): ?>
+        <div class="alert alert-success" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; border-radius: var(--radius-md); background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); color: #065f46;">
+            <?= icon('check-circle', 'icon-sm') ?>
+            <span><?= $isRtl ? 'تمت إضافة سجل السكن بنجاح.' : 'Accommodation record added successfully.' ?></span>
+        </div>
+    <?php endif; ?>
 
     <!-- 2. Six Real KPI Cards (One Row on Large Desktop) -->
     <section class="admin-metrics-grid" aria-label="<?= $isRtl ? 'مؤشرات السكن والإقامة' : 'Accommodation Key Indicators' ?>">
@@ -180,18 +187,18 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
     </section>
 
     <!-- 3. Search & Filter Toolbar -->
-    <section class="admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
-        <form method="GET" action="<?= base_url('website/admin/accommodation/index.php') ?>" class="toolbar-form" role="search">
-            <div class="toolbar-main-row">
+    <section class="admin-filter-panel admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
+        <form method="GET" action="<?= base_url('website/admin/accommodation/index.php') ?>" class="admin-filter-form toolbar-form" role="search">
+            <div class="admin-filter-grid toolbar-main-row">
                 <!-- Search Input -->
-                <div class="toolbar-search-box">
-                    <span class="toolbar-search-icon">
+                <div class="admin-filter-search toolbar-search-box">
+                    <span class="admin-filter-search-icon toolbar-search-icon">
                         <?= icon('search', 'icon-sm') ?>
                     </span>
                     <input 
                         type="search" 
                         name="search" 
-                        class="toolbar-search-input" 
+                        class="admin-filter-search-input toolbar-search-input" 
                         value="<?= e($search) ?>" 
                         placeholder="<?= $isRtl ? 'البحث في السكن، الحملات، الشركات...' : 'Search accommodation, campaigns, companies...' ?>"
                         aria-label="<?= $isRtl ? 'البحث في السكن' : 'Search accommodation' ?>"
@@ -202,7 +209,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <!-- Filter Dropdowns Cluster -->
                 <div class="toolbar-filter-cluster">
                     <!-- Location Filter (Real locations from DB) -->
-                    <select name="location_id" class="admin-select" aria-label="<?= $isRtl ? 'الموقع' : 'Location' ?>">
+                    <select name="location_id" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الموقع' : 'Location' ?>">
                         <option value="all" <?= $locationId === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة المواقع' : 'All Locations' ?></option>
                         <?php foreach ($locations as $loc): ?>
                             <option value="<?= (int)$loc['id'] ?>" <?= (string)$locationId === (string)$loc['id'] ? 'selected' : '' ?>>
@@ -212,7 +219,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Accommodation Type Filter -->
-                    <select name="type" class="admin-select" aria-label="<?= $isRtl ? 'نوع السكن' : 'Accommodation Type' ?>">
+                    <select name="type" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'نوع السكن' : 'Accommodation Type' ?>">
                         <option value="all" <?= $accommodationType === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة أنواع السكن' : 'All Accommodation Types' ?></option>
                         <?php foreach ($typeLabels as $val => $lbl): ?>
                             <option value="<?= e($val) ?>" <?= $accommodationType === $val ? 'selected' : '' ?>>
@@ -223,7 +230,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                     <!-- Campaign Filter (If campaigns exist) -->
                     <?php if (!empty($campaignsList)): ?>
-                        <select name="campaign_id" class="admin-select" aria-label="<?= $isRtl ? 'الحملة' : 'Campaign' ?>">
+                        <select name="campaign_id" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الحملة' : 'Campaign' ?>">
                             <option value="all" <?= $campaignId === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة الحملات' : 'All Campaigns' ?></option>
                             <?php foreach ($campaignsList as $camp): ?>
                                 <option value="<?= (int)$camp['id'] ?>" <?= (string)$campaignId === (string)$camp['id'] ? 'selected' : '' ?>>
@@ -234,7 +241,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     <?php endif; ?>
 
                     <!-- Verification Status Filter -->
-                    <select name="verification" class="admin-select" aria-label="<?= $isRtl ? 'حالة التحقق' : 'Verification Status' ?>">
+                    <select name="verification" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'حالة التحقق' : 'Verification Status' ?>">
                         <option value="all" <?= $verificationStatus === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة حالات التحقق' : 'All Verification Statuses' ?></option>
                         <?php foreach ($verificationLabels as $val => $lbl): ?>
                             <option value="<?= e($val) ?>" <?= $verificationStatus === $val ? 'selected' : '' ?>>
@@ -243,19 +250,20 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <?php endforeach; ?>
                     </select>
 
-                    <!-- Filter Submit Button -->
-                    <button type="submit" class="admin-btn admin-btn-gold">
-                        <?= icon('filter', 'icon-xs') ?>
-                        <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
-                    </button>
+                    <!-- Action Buttons -->
+                    <div class="admin-filter-actions">
+                        <button type="submit" class="admin-btn admin-btn-gold admin-filter-submit">
+                            <?= icon('filter', 'icon-xs') ?>
+                            <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
+                        </button>
 
-                    <!-- Reset Filter Button -->
-                    <?php if ($hasActiveFilters): ?>
-                        <a href="<?= base_url('website/admin/accommodation/index.php') ?>" class="admin-btn admin-btn-outline" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
-                            <?= icon('refresh', 'icon-xs') ?>
-                            <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
-                        </a>
-                    <?php endif; ?>
+                        <?php if ($hasActiveFilters): ?>
+                            <a href="<?= base_url('website/admin/accommodation/index.php') ?>" class="admin-btn admin-btn-outline admin-filter-reset" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
+                                <?= icon('refresh', 'icon-xs') ?>
+                                <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </form>
@@ -408,11 +416,12 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                     </td>
 
                                     <!-- Actions -->
-                                    <td>
-                                        <a href="<?= base_url('website/admin/accommodation/view.php?id=' . (int)$item['id']) ?>" class="admin-btn admin-btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;" title="<?= $isRtl ? 'عرض تفاصيل السكن والتحقق' : 'View accommodation details' ?>">
-                                            <?= icon('eye', 'icon-xs') ?>
-                                            <span><?= $isRtl ? 'عرض' : 'View' ?></span>
-                                        </a>
+                                    <td style="text-align: center;">
+                                        <div class="admin-table-actions">
+                                            <a href="<?= base_url('website/admin/accommodation/view.php?id=' . (int)$item['id']) ?>" class="admin-action-icon-btn admin-action-view" title="<?= $isRtl ? 'عرض تفاصيل السكن والتحقق' : 'View accommodation details' ?>" aria-label="<?= $isRtl ? 'عرض تفاصيل السكن والتحقق' : 'View accommodation details' ?>">
+                                                <?= icon('eye', 'icon-xs') ?>
+                                            </a>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

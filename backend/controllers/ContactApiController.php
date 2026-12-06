@@ -22,11 +22,16 @@ class ContactApiController
      */
     public function submit(Request $request): Response
     {
-        $name    = trim(strip_tags((string)($request->get('name') ?? '')));
-        $email   = strtolower(trim((string)($request->get('email') ?? '')));
-        $phone   = trim(strip_tags((string)($request->get('phone') ?? '')));
-        $subject = trim(strip_tags((string)($request->get('subject') ?? '')));
-        $message = trim(strip_tags((string)($request->get('message') ?? '')));
+        $name        = trim(strip_tags((string)($request->get('name') ?? '')));
+        $email       = strtolower(trim((string)($request->get('email') ?? '')));
+        $phone       = trim(strip_tags((string)($request->get('phone') ?? '')));
+        $messageType = trim(strip_tags((string)($request->get('message_type') ?? 'general')));
+        $subject     = trim(strip_tags((string)($request->get('subject') ?? '')));
+        $message     = trim(strip_tags((string)($request->get('message') ?? '')));
+
+        if ($messageType === '') {
+            $messageType = 'general';
+        }
 
         $errors = [];
 
@@ -80,22 +85,45 @@ class ContactApiController
         $userId = $request->getUserId();
         $stmt = $this->db->prepare("
             INSERT INTO contact_messages 
-                (user_id, name, email, phone, subject, message, ip_address, user_agent, status, created_at)
+                (user_id, name, email, phone, message_type, subject, message, ip_address, user_agent, status, created_at, updated_at)
             VALUES 
-                (:user_id, :name, :email, :phone, :subject, :message, :ip, :ua, 'unread', NOW())
+                (:user_id, :name, :email, :phone, :message_type, :subject, :message, :ip, :ua, 'new', NOW(), NOW())
         ");
         $stmt->execute([
-            ':user_id' => $userId,
-            ':name'    => $name,
-            ':email'   => $email,
-            ':phone'   => $phone ?: null,
-            ':subject' => $subject,
-            ':message' => $message,
-            ':ip'      => $ip,
-            ':ua'      => mb_substr($request->getUserAgent(), 0, 255),
+            ':user_id'      => $userId,
+            ':name'         => $name,
+            ':email'        => $email,
+            ':phone'        => $phone ?: null,
+            ':message_type' => $messageType,
+            ':subject'      => $subject,
+            ':message'      => $message,
+            ':ip'           => $ip,
+            ':ua'           => mb_substr($request->getUserAgent(), 0, 255),
         ]);
 
         $messageId = (int)$this->db->lastInsertId();
+
+        // 4. Real Event-Driven Notification for General Administrators
+        try {
+            require_once dirname(__DIR__) . '/repositories/NotificationRepository.php';
+            $notifRepo = new \HajjPlatform\Repositories\NotificationRepository($this->db);
+            $locale = \HajjPlatform\Lang\I18n::getLocale();
+            $notifTitle = ($locale === 'ar') ? 'رسالة جديدة من صفحة تواصل معنا' : 'New Contact Us Message';
+            $notifMsg = ($locale === 'ar')
+                ? "أرسل {$name} استفساراً بعنوان \"{$subject}\"."
+                : "{$name} sent an inquiry titled \"{$subject}\".";
+            $notifRepo->notifyAdmins(
+                'contact_message_received',
+                $notifTitle,
+                $notifMsg,
+                'website/admin/messages/view.php?id=' . $messageId,
+                'contact_messages',
+                $messageId,
+                $userId
+            );
+        } catch (\Throwable $ne) {
+            error_log('Contact notification dispatch failed: ' . $ne->getMessage());
+        }
 
         return json_success([
             'id'         => $messageId,

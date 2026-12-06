@@ -6,7 +6,7 @@ require_once dirname(__DIR__, 2) . '/backend/bootstrap.php';
 $pageTitle = __('nav.guide');
 require_once dirname(__DIR__) . '/includes/header.php';
 
-use HajjPlatform\core\Database;
+use HajjPlatform\Core\Database;
 
 // Check if database CMS tables exist and have published records
 $isDbCmsActive = false;

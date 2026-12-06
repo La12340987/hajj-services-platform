@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/bootstrap.php';
 require_once $projectRoot . '/backend/repositories/AdminCampaignRepository.php';
+require_once dirname(__DIR__, 2) . '/includes/media_manager.php';
 
 use HajjPlatform\Core\Session;
 use HajjPlatform\Repositories\AdminCampaignRepository;
@@ -45,7 +46,32 @@ if ($visStatus === 'submitted') {
     $visStatus = 'under_review';
     $camp['visibility_status'] = 'under_review';
     $camp['submission_status'] = 'under_review';
+
+    // Real Event-Driven Notification for Representative
+    if (!empty($camp['representative_id'])) {
+        try {
+            require_once $projectRoot . '/backend/repositories/NotificationRepository.php';
+            $notifRepo = new \HajjPlatform\Repositories\NotificationRepository();
+            $notifRepo->notifyUser(
+                (int)$camp['representative_id'],
+                'campaign_review_started',
+                'بدء مراجعة الحملة: ' . ($camp['campaign_name_ar'] ?? ''),
+                'بدأ فريق إدارة المنصة بمراجعة وتدقيق بيانات الحملة الخاصة بكم.',
+                'website/representative/campaigns/index.php',
+                'campaigns',
+                $campaignId,
+                (int)($user['id'] ?? 0)
+            );
+        } catch (\Throwable $ne) {
+            error_log('Notification error: ' . $ne->getMessage());
+        }
+    }
 }
+
+$mediaRepo = new \HajjPlatform\Repositories\MediaRepository();
+$groupedMedia = $mediaRepo->getAllCampaignMediaGrouped($campaignId);
+$hasCover = !empty($groupedMedia['cover']);
+$totalMediaCount = count($groupedMedia['cover']) + count($groupedMedia['gallery']) + count($groupedMedia['housing']) + count($groupedMedia['transportation']) + count($groupedMedia['meals']) + count($groupedMedia['services']);
 
 // Find latest feedback notes if any
 $latestFeedback = null;
@@ -61,6 +87,8 @@ $flash = Session::get('campaign_flash');
 if ($flash) {
     Session::remove('campaign_flash');
 }
+
+$isVerified = !empty($reviewData['is_verified']) || ($camp['verification_summary'] ?? '') === 'verified';
 
 $statusBadgeClass = match($visStatus) {
     'published'         => 'status-published',
@@ -237,7 +265,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                 <?= $isRtl ? 'تصنيف الحملة' : 'Category' ?>
                             </span>
                             <strong style="color: var(--admin-text-title); font-size: 0.95rem;">
-                                <?= e($isRtl ? ($camp['category_name_ar'] ?: $camp['category_name_en'] ?: '-') : ($camp['category_name_en'] ?: $camp['category_name_ar'] ?: '-')) ?>
+                                <?= e($isRtl ? ($camp['category_name_ar'] ?: ($camp['category_name_en'] ?: ($isRtl ? 'غير متوفر' : 'Not available'))) : ($camp['category_name_en'] ?: ($camp['category_name_ar'] ?: ($isRtl ? 'غير متوفر' : 'Not available')))) ?>
                             </strong>
                         </div>
                     </div>
@@ -506,6 +534,110 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 </div>
             </div>
 
+            <!-- 3.5. Campaign Media & Images Audit -->
+            <div class="admin-card" style="margin-bottom: 2rem;">
+                <div class="admin-card-header">
+                    <div class="card-title-wrap">
+                        <div class="card-title-icon">
+                            <?= icon('image', 'icon-sm') ?>
+                        </div>
+                        <h2 class="card-heading">
+                            <?= $isRtl ? 'تدقيق وسائط وصور الحملة' : 'Campaign Media & Images Audit' ?>
+                        </h2>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <span class="admin-badge <?= $hasCover ? 'status-approved' : 'status-rejected' ?>">
+                            <?= $hasCover ? ($isRtl ? 'صورة الغلاف متوفرة' : 'Cover Available') : ($isRtl ? 'صورة الغلاف مفقودة' : 'Cover Missing') ?>
+                        </span>
+                        <span class="admin-badge" style="background: var(--admin-bg-badge); color: var(--admin-text-main); font-weight: 700;">
+                            <?= $totalMediaCount ?> <?= $isRtl ? 'إجمالي الوسائط' : 'Total Media' ?>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="admin-card-body">
+                    <?php
+                    $adminActionUrl = base_url('website/admin/media/action.php');
+                    $adminReturnUrl = 'website/admin/campaigns/review.php?id=' . $campaignId;
+                    ?>
+
+                    <!-- 1. Cover Image -->
+                    <?= renderMediaManager(
+                        'campaign',
+                        $campaignId,
+                        $campaignId,
+                        'cover',
+                        $groupedMedia['cover'],
+                        true,
+                        $adminActionUrl,
+                        $adminReturnUrl,
+                        $isRtl ? 'صورة الغلاف الرئيسية للحملة' : 'Primary Campaign Cover Image',
+                        $isRtl ? 'صورة الغلاف التي تظهر في الواجهة الرئيسية وبطاقات المقارنة والبحث.' : 'Cover banner displayed on homepage, search cards, and details banner.',
+                        true
+                    ) ?>
+
+                    <!-- 2. Campaign Gallery -->
+                    <?= renderMediaManager(
+                        'campaign',
+                        $campaignId,
+                        $campaignId,
+                        'gallery',
+                        $groupedMedia['gallery'],
+                        true,
+                        $adminActionUrl,
+                        $adminReturnUrl,
+                        $isRtl ? 'صور الحملة' : 'Campaign Images',
+                        $isRtl ? 'صور الحملة الإضافية.' : 'Campaign gallery images.',
+                        false
+                    ) ?>
+
+                    <!-- 3. Sub-Logistics Media Overview -->
+                    <?php if (!empty($groupedMedia['housing']) || !empty($groupedMedia['transportation']) || !empty($groupedMedia['meals']) || !empty($groupedMedia['services'])): ?>
+                        <div style="border-top: 1px solid var(--admin-border-subtle); padding-top: 1.5rem; margin-top: 1rem;">
+                            <h3 style="font-size: 1rem; font-weight: 800; color: var(--admin-text-title); margin: 0 0 1rem;">
+                                <?= $isRtl ? 'صور الخدمات المرفقة' : 'Attached Service Images' ?>
+                            </h3>
+
+                            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem;">
+                                <?php
+                                $subLogisticsList = array_merge(
+                                    $groupedMedia['housing'],
+                                    $groupedMedia['transportation'],
+                                    $groupedMedia['meals'],
+                                    $groupedMedia['services']
+                                );
+                                ?>
+                                <?php foreach ($subLogisticsList as $item): ?>
+                                    <div style="border: 1px solid var(--admin-border-subtle); border-radius: 8px; overflow: hidden; background: var(--admin-bg-alt);">
+                                        <div style="position: relative; height: 110px; background: #000;">
+                                            <img src="<?= asset_url($item['file_path']) ?>" alt="" style="width: 100%; height: 100%; object-fit: cover; cursor: pointer;" onclick="openMediaLightbox('<?= asset_url($item['file_path']) ?>', '<?= htmlspecialchars(addslashes($item['alt_ar'] ?? '')) ?>', '<?= htmlspecialchars(addslashes($item['caption_ar'] ?? '')) ?>')">
+                                            <span style="position: absolute; bottom: 4px; inset-inline-start: 4px; background: rgba(0,0,0,0.7); color: #fff; font-size: 0.68rem; padding: 0.1rem 0.35rem; border-radius: 3px;">
+                                                <?= htmlspecialchars($item['media_role']) ?>
+                                            </span>
+                                        </div>
+                                        <div style="padding: 0.5rem; font-size: 0.75rem; color: var(--admin-text-muted); display: flex; justify-content: space-between; align-items: center;">
+                                            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px;" title="<?= htmlspecialchars($item['original_name']) ?>">
+                                                <?= htmlspecialchars($item['original_name']) ?>
+                                            </span>
+                                            <form method="POST" action="<?= $adminActionUrl ?>" onsubmit="return confirm('<?= $isRtl ? 'هل تريد حذف هذه الصورة؟' : 'Delete this photo?' ?>');" style="margin: 0;">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="action" value="delete">
+                                                <input type="hidden" name="campaign_id" value="<?= $campaignId ?>">
+                                                <input type="hidden" name="entity_media_id" value="<?= (int)$item['entity_media_id'] ?>">
+                                                <input type="hidden" name="return_url" value="<?= htmlspecialchars($adminReturnUrl) ?>">
+                                                <button type="submit" class="admin-icon-btn" style="color: #dc2626;" title="<?= $isRtl ? 'حذف' : 'Delete' ?>">
+                                                    <?= icon('trash', 'icon-xs') ?>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
             <!-- 4. Submitted Documents & Verification Records -->
             <div class="admin-card">
                 <div class="admin-card-header">
@@ -642,17 +774,75 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <span style="display: block; font-size: 0.78rem; color: var(--admin-text-muted); margin-bottom: 0.35rem;">
                             <?= $isRtl ? 'حالة النشر الحالية:' : 'Current Visibility:' ?>
                         </span>
-                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
                             <span class="status-pill <?= $statusBadgeClass ?>" style="font-size: 0.88rem; padding: 0.35rem 0.85rem;">
                                 <?= e($statusLabel) ?>
                             </span>
                         </div>
+
+                        <span style="display: block; font-size: 0.78rem; color: var(--admin-text-muted); margin-bottom: 0.35rem;">
+                            <?= $isRtl ? 'حالة التوثيق المعتمدة:' : 'Canonical Verification:' ?>
+                        </span>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+                            <span class="status-pill status-<?= $isVerified ? 'verified' : 'unverified' ?>" style="font-size: 0.88rem; padding: 0.35rem 0.85rem;">
+                                <?= $isVerified ? ($isRtl ? 'موثقة رسمياً' : 'Verified') : ($isRtl ? 'غير موثقة' : 'Unverified') ?>
+                            </span>
+                        </div>
+
                         <?php if (!empty($camp['submission_status'])): ?>
                             <span style="display: block; font-size: 0.78rem; color: var(--admin-text-muted);">
                                 <?= $isRtl ? 'حالة ملف التقديم:' : 'Submission Status:' ?>
                                 <strong style="color: var(--admin-text-title);"><?= e($camp['submission_status']) ?></strong>
                             </span>
                         <?php endif; ?>
+                    </div>
+
+                    <!-- Canonical Verification Action Box -->
+                    <div style="margin-bottom: 1.25rem; padding: 0.85rem; background: <?= $isVerified ? 'rgba(16, 185, 129, 0.08)' : 'rgba(217, 119, 6, 0.08)' ?>; border: 1px solid <?= $isVerified ? 'rgba(16, 185, 129, 0.25)' : 'rgba(217, 119, 6, 0.25)' ?>; border-radius: var(--radius-md);">
+                        <div style="display: flex; align-items: center; gap: 0.4rem; color: <?= $isVerified ? '#065f46' : '#92400e' ?>; font-weight: 700; margin-bottom: 0.35rem; font-size: 0.85rem;">
+                            <?= icon('shield-check', 'icon-xs') ?>
+                            <span><?= $isVerified ? ($isRtl ? 'الحملة موثقة رسمياً' : 'Campaign is Officially Verified') : ($isRtl ? 'الحملة غير موثقة' : 'Campaign is Unverified') ?></span>
+                        </div>
+                        <p style="font-size: 0.8rem; color: <?= $isVerified ? '#065f46' : '#78350f' ?>; margin: 0 0 0.75rem; line-height: 1.5;">
+                            <?php if ($isVerified): ?>
+                                <?= $isRtl 
+                                    ? 'تم تسجيل توثيق رسمي للحملة في سجلات التوثيق المعتمدة (verification_records). الحملة مؤهلة للظهور العام عند النشر.' 
+                                    : 'Campaign is backed by a canonical verification record (is_current = 1). Eligible for public listing when published.' 
+                                ?>
+                            <?php else: ?>
+                                <?= $isRtl 
+                                    ? 'تنبيه: الحملات غير الموثقة لا تظهر في الموقع العام وتطبيقات الحجاج حتى لو كانت منشورة، وفق السياسة النظامية المعتمدة (Published + Verified).' 
+                                    : 'Notice: Unverified campaigns remain hidden from the public website and pilgrim apps even when published, per the canonical Published + Verified rule.' 
+                                ?>
+                            <?php endif; ?>
+                        </p>
+
+                        <!-- Explicit Verify Action Trigger -->
+                        <button type="button" class="admin-btn <?= $isVerified ? 'admin-btn-outline' : 'admin-btn-emerald' ?>" style="width: 100%; justify-content: center; padding: 0.65rem; font-size: 0.9rem; font-weight: 700;" onclick="document.getElementById('verify-box').style.display = document.getElementById('verify-box').style.display === 'none' ? 'block' : 'none';">
+                            <?= icon('shield-check', 'icon-xs') ?>
+                            <span><?= $isVerified ? ($isRtl ? 'تحديث توثيق الحملة' : 'Re-verify Campaign') : ($isRtl ? 'توثيق الحملة' : 'Verify Campaign') ?></span>
+                        </button>
+
+                        <div id="verify-box" style="display: none; margin-top: 0.75rem; background: #fff; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: var(--radius-md); padding: 0.85rem;">
+                            <form method="POST" action="<?= base_url('website/admin/campaigns/action.php') ?>" onsubmit="return confirm('<?= $isRtl ? 'هل تؤكد توثيق هذه الحملة رسمياً في سجلات التوثيق المعتمدة؟' : 'Confirm official verification of this campaign in canonical records?' ?>');">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="campaign_id" value="<?= (int)$camp['id'] ?>">
+                                <input type="hidden" name="action_type" value="verify">
+                                <input type="hidden" name="return_url" value="website/admin/campaigns/review.php?id=<?= (int)$camp['id'] ?>">
+
+                                <div style="margin-bottom: 0.5rem;">
+                                    <label style="display: block; font-size: 0.76rem; color: var(--admin-text-muted); margin-bottom: 0.2rem;">
+                                        <?= $isRtl ? 'ملاحظات التوثيق (اختيارية):' : 'Verification notes (optional):' ?>
+                                    </label>
+                                    <textarea name="notes" rows="2" class="filter-input" style="width: 100%; resize: vertical; font-size: 0.8rem;" placeholder="<?= $isRtl ? 'أدخل ملاحظات التوثيق والاعتماد...' : 'Enter verification notes...' ?>"></textarea>
+                                </div>
+
+                                <button type="submit" class="admin-btn admin-btn-emerald" style="width: 100%; justify-content: center; padding: 0.55rem; font-weight: 700;">
+                                    <?= icon('check', 'icon-xs') ?>
+                                    <span><?= $isRtl ? 'تأكيد توثيق الحملة' : 'Confirm Verify Campaign' ?></span>
+                                </button>
+                            </form>
+                        </div>
                     </div>
 
                     <?php if ($visStatus === 'published'): ?>

@@ -49,3 +49,14 @@ app.*.map.json
 /env/*.local.json
 env/dev.local.json
 *.local.json
+
+# Android release signing credentials & keystores
+*.jks
+*.keystore
+*.dpapi
+*.hprof
+hs_err_pid*.log
+/android/.kotlin/
+android/key.properties
+/android/key.properties
+key.properties

@@ -198,6 +198,34 @@ class _CampaignFilterSheetState extends State<CampaignFilterSheet> {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 children: [
+                  // 0. Season Filter
+                  _buildSectionHeader(context.tr('historical.season_label'), isDark),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _buildSeasonChoiceChip(
+                        label: context.tr('historical.season_all'),
+                        value: 'all',
+                        isSelected: _filters.seasonFilter == null || _filters.seasonFilter == 'all',
+                        isDark: isDark,
+                      ),
+                      _buildSeasonChoiceChip(
+                        label: context.tr('historical.season_current'),
+                        value: 'current',
+                        isSelected: _filters.seasonFilter == 'current',
+                        isDark: isDark,
+                      ),
+                      _buildSeasonChoiceChip(
+                        label: context.tr('historical.season_previous'),
+                        value: 'previous',
+                        isSelected: _filters.seasonFilter == 'previous',
+                        isDark: isDark,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
                   // 1. Categories Filter
                   if (categories.isNotEmpty) ...[
                     _buildSectionHeader(context.tr('catalog.filter_category'), isDark),
@@ -387,6 +415,35 @@ class _CampaignFilterSheetState extends State<CampaignFilterSheet> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSeasonChoiceChip({
+    required String label,
+    required String value,
+    required bool isSelected,
+    required bool isDark,
+  }) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: (selected) {
+        if (selected) {
+          setState(() {
+            _filters = _filters.copyWith(seasonFilter: () => value);
+          });
+        }
+      },
+      labelStyle: TextStyle(
+        fontFamily: 'Cairo',
+        fontSize: 11.5,
+        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+        color: isSelected
+            ? (isDark ? AppColors.darkSurface : Colors.white)
+            : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+      ),
+      selectedColor: isDark ? AppColors.gold : AppColors.deepEmerald,
+      backgroundColor: isDark ? AppColors.darkSurfaceSecondary : AppColors.warmCream,
     );
   }
 

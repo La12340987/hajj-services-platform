@@ -20,11 +20,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = __('auth.err_csrf');
     } else {
         $email = (string)($_POST['email'] ?? '');
-        $res = $authService->requestPasswordReset($email);
+        $res = $authService->requestPasswordReset(
+            $email,
+            $_SERVER['REMOTE_ADDR'] ?? null,
+            $_SERVER['HTTP_USER_AGENT'] ?? null
+        );
         if ($res['success']) {
             $notice = $res['message'];
-            // Local development preview: If token was generated, expose the reset URL
-            if (!empty($res['raw_token'])) {
+            // Strict guard: NEVER expose reset link/token in production UI
+            $appConfig = require dirname(__DIR__, 2) . '/backend/config/app.php';
+            if (empty($appConfig['is_production']) && !empty($res['raw_token'])) {
                 $resetLink = base_url('website/auth/reset-password.php?token=' . urlencode($res['raw_token']) . '&email=' . urlencode($res['email']));
             }
         } else {

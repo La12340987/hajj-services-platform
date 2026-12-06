@@ -318,15 +318,16 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                                 <!-- Actions -->
                                 <td style="text-align: center;">
-                                    <a 
-                                        href="<?= base_url('website/admin/companies/view.php?id=' . (int)$comp['id']) ?>" 
-                                        class="admin-btn admin-btn-outline" 
-                                        style="height: 34px; padding: 0 0.85rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem;"
-                                        title="<?= $isRtl ? 'مراجعة وتدقيق المنشأة' : 'Review & Audit Company' ?>"
-                                    >
-                                        <?= icon('eye', 'icon-xs') ?>
-                                        <span><?= $isRtl ? 'مراجعة' : 'Review' ?></span>
-                                    </a>
+                                    <div class="admin-table-actions">
+                                        <a 
+                                            href="<?= base_url('website/admin/companies/view.php?id=' . (int)$comp['id']) ?>" 
+                                            class="admin-action-icon-btn admin-action-view" 
+                                            title="<?= $isRtl ? 'مراجعة وتدقيق المنشأة' : 'Review & Audit Company' ?>"
+                                            aria-label="<?= $isRtl ? 'مراجعة وتدقيق المنشأة' : 'Review & Audit Company' ?>"
+                                        >
+                                            <?= icon('eye', 'icon-xs') ?>
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

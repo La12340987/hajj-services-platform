@@ -3,8 +3,8 @@ import '../../../../app/localization/app_localization.dart';
 import '../../../../app/routes/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 
-/// Quick Access Domain Cards Grid
-/// Direct entry points into Hajjk core directory sections
+/// 5-Item Compact Quick Access Cards
+/// Direct shortcuts: Campaigns (primary), Comparison, Accommodation, Transportation, Guide
 class HomeQuickAccessGrid extends StatelessWidget {
   const HomeQuickAccessGrid({super.key});
 
@@ -13,149 +13,159 @@ class HomeQuickAccessGrid extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final items = [
-      _QuickItem(
-        labelKey: 'nav.campaigns',
+      _QuickAccessItem(
+        titleAr: 'الحملات',
+        titleEn: 'Campaigns',
         icon: Icons.campaign_rounded,
         route: AppRoutes.campaigns,
-        accentColor: AppColors.deepEmerald,
+        isPrimary: true,
       ),
-      _QuickItem(
-        labelKey: 'nav.accommodation',
-        icon: Icons.hotel_rounded,
-        route: AppRoutes.accommodation,
-        accentColor: AppColors.gold,
-      ),
-      _QuickItem(
-        labelKey: 'nav.transportation',
-        icon: Icons.directions_bus_rounded,
-        route: AppRoutes.transportation,
-        accentColor: AppColors.deepEmerald,
-      ),
-      _QuickItem(
-        labelKey: 'nav.meals',
-        icon: Icons.restaurant_rounded,
-        route: AppRoutes.meals,
-        accentColor: AppColors.gold,
-      ),
-      _QuickItem(
-        labelKey: 'nav.compare',
+      _QuickAccessItem(
+        titleAr: 'المقارنة',
+        titleEn: 'Compare',
         icon: Icons.balance_rounded,
         route: AppRoutes.compare,
-        accentColor: AppColors.deepEmerald,
       ),
-      _QuickItem(
-        labelKey: 'nav.guide',
-        icon: Icons.auto_stories_rounded,
+      _QuickAccessItem(
+        titleAr: 'السكن',
+        titleEn: 'Hotels',
+        icon: Icons.hotel_rounded,
+        route: AppRoutes.accommodation,
+      ),
+      _QuickAccessItem(
+        titleAr: 'النقل',
+        titleEn: 'Transit',
+        icon: Icons.directions_bus_rounded,
+        route: AppRoutes.transportation,
+      ),
+      _QuickAccessItem(
+        titleAr: 'دليل الحج',
+        titleEn: 'Guide',
+        icon: Icons.menu_book_rounded,
         route: AppRoutes.guide,
-        accentColor: AppColors.gold,
       ),
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4.0),
-            child: Text(
-              context.tr('home.quick_links'),
-              style: TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          GridView.builder(
-            itemCount: items.length,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              childAspectRatio: 1.05,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-            ),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return InkWell(
-                onTap: () => Navigator.of(context).pushNamed(item.route),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: item.accentColor.withValues(alpha: isDark ? 0.2 : 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          item.icon,
-                          size: 20,
-                          color: isDark
-                              ? (item.accentColor == AppColors.gold ? AppColors.gold : AppColors.success)
-                              : item.accentColor,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                        child: Text(
-                          context.tr(item.labelKey),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: 'Cairo',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 340;
+
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: items.map((item) {
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: isNarrow ? 2.0 : 3.0),
+                  child: _buildItemCard(context, item, isDark, isNarrow),
                 ),
               );
-            },
+            }).toList(),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildItemCard(
+    BuildContext context,
+    _QuickAccessItem item,
+    bool isDark,
+    bool isNarrow,
+  ) {
+    final label = context.isRtl ? item.titleAr : item.titleEn;
+    final isPrimary = item.isPrimary;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => Navigator.of(context).pushNamed(item.route),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            vertical: isNarrow ? 8.0 : 10.0,
+            horizontal: 2.0,
           ),
-        ],
+          decoration: BoxDecoration(
+            color: isPrimary
+                ? (isDark ? AppColors.deepEmerald : AppColors.deepEmerald)
+                : (isDark ? AppColors.darkSurface : AppColors.lightSurface),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isPrimary
+                  ? AppColors.gold.withValues(alpha: 0.6)
+                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+              width: isPrimary ? 1.4 : 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: isPrimary
+                    ? AppColors.deepEmerald.withValues(alpha: isDark ? 0.4 : 0.2)
+                    : Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: isNarrow ? 32 : 36,
+                height: isNarrow ? 32 : 36,
+                decoration: BoxDecoration(
+                  color: isPrimary
+                      ? Colors.white.withValues(alpha: 0.15)
+                      : (isDark
+                          ? AppColors.darkSurfaceSecondary
+                          : AppColors.warmCream.withValues(alpha: 0.7)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  item.icon,
+                  size: isNarrow ? 18 : 20,
+                  color: isPrimary
+                      ? AppColors.gold
+                      : (isDark ? AppColors.gold : AppColors.deepEmerald),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: isNarrow ? 10 : 11,
+                  fontWeight: isPrimary ? FontWeight.w800 : FontWeight.w700,
+                  color: isPrimary
+                      ? Colors.white
+                      : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _QuickItem {
-  final String labelKey;
+class _QuickAccessItem {
+  final String titleAr;
+  final String titleEn;
   final IconData icon;
   final String route;
-  final Color accentColor;
+  final bool isPrimary;
 
-  const _QuickItem({
-    required this.labelKey,
+  const _QuickAccessItem({
+    required this.titleAr,
+    required this.titleEn,
     required this.icon,
     required this.route,
-    required this.accentColor,
+    this.isPrimary = false,
   });
 }
-

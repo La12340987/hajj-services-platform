@@ -26,6 +26,13 @@ class HousingRepository extends BaseRepository
                 JOIN campaigns c ON ch.campaign_id = c.id
                 WHERE ch.campaign_id = :campaign_id 
                   AND c.visibility_status = 'published'
+                  AND EXISTS (
+                      SELECT 1 FROM verification_records vr 
+                      WHERE vr.entity_type IN ('campaign', 'campaigns') 
+                        AND vr.entity_id = c.id 
+                        AND vr.status = 'verified' 
+                        AND vr.is_current = 1
+                  )
                 ORDER BY hl.sort_order ASC, ch.id ASC";
 
         $stmt = $this->db->prepare($sql);
@@ -39,7 +46,10 @@ class HousingRepository extends BaseRepository
     public function getAllPublished(array $filters = [], int $page = 1, int $perPage = 12): array
     {
         $params = [];
-        $whereClauses = ["c.visibility_status = 'published'"];
+        $whereClauses = [
+            "c.visibility_status = 'published'",
+            "EXISTS (SELECT 1 FROM verification_records vr WHERE vr.entity_type IN ('campaign', 'campaigns') AND vr.entity_id = c.id AND vr.status = 'verified' AND vr.is_current = 1)"
+        ];
 
         if (!empty($filters['campaign_id'])) {
             $whereClauses[] = "ch.campaign_id = :campaign_id";

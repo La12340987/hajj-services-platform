@@ -22,11 +22,16 @@ class Session
             ini_set('session.use_strict_mode', '1');
             ini_set('session.use_only_cookies', '1');
 
+            $isHttps = function_exists('is_https_request')
+                ? is_https_request()
+                : ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ||
+                   (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'));
+
             session_set_cookie_params([
                 'lifetime' => 0,
                 'path' => '/',
                 'domain' => '',
-                'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on',
+                'secure' => $isHttps,
                 'httponly' => true,
                 'samesite' => 'Lax'
             ]);

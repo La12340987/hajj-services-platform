@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace HajjPlatform\Repositories;
 
+use HajjPlatform\Services\MediaService;
 use PDO;
 use Throwable;
 
@@ -22,6 +23,7 @@ class RepresentativeDashboardRepository extends BaseRepository
             'under_review'      => 0,
             'changes_requested' => 0,
             'approved'          => 0,
+            'rejected'          => 0,
         ];
 
         try {
@@ -30,7 +32,8 @@ class RepresentativeDashboardRepository extends BaseRepository
                     COUNT(DISTINCT cs.id) AS total_count,
                     COALESCE(SUM(CASE WHEN cs.submission_status IN ('submitted', 'under_review') OR c.visibility_status IN ('submitted', 'under_review') THEN 1 ELSE 0 END), 0) AS under_review_count,
                     COALESCE(SUM(CASE WHEN cs.submission_status = 'changes_requested' OR c.visibility_status = 'changes_requested' THEN 1 ELSE 0 END), 0) AS changes_requested_count,
-                    COALESCE(SUM(CASE WHEN cs.submission_status = 'approved' OR c.visibility_status IN ('approved', 'published') THEN 1 ELSE 0 END), 0) AS approved_count
+                    COALESCE(SUM(CASE WHEN cs.submission_status = 'approved' OR c.visibility_status IN ('approved', 'published') THEN 1 ELSE 0 END), 0) AS approved_count,
+                    COALESCE(SUM(CASE WHEN cs.submission_status = 'rejected' OR c.visibility_status = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected_count
                 FROM campaign_submissions cs
                 LEFT JOIN campaigns c ON cs.campaign_id = c.id
                 LEFT JOIN companies comp ON (cs.company_id = comp.id OR c.company_id = comp.id)
@@ -47,6 +50,7 @@ class RepresentativeDashboardRepository extends BaseRepository
                 $kpi['under_review']      = (int)($row['under_review_count'] ?? 0);
                 $kpi['changes_requested'] = (int)($row['changes_requested_count'] ?? 0);
                 $kpi['approved']          = (int)($row['approved_count'] ?? 0);
+                $kpi['rejected']          = (int)($row['rejected_count'] ?? 0);
             }
         } catch (Throwable $e) {
             error_log('RepresentativeDashboardRepository::getKpis error: ' . $e->getMessage());
@@ -78,24 +82,32 @@ class RepresentativeDashboardRepository extends BaseRepository
                     cs.created_at AS submission_created_at,
                     cs.updated_at AS submission_updated_at,
                     c.id AS real_campaign_id,
+                    c.category_id,
+                    cat.name_ar AS category_name_ar,
+                    cat.name_en AS category_name_en,
                     c.campaign_name_ar,
                     c.campaign_name_en,
                     c.permit_number,
                     c.price,
                     c.price_currency,
                     c.season_year,
+                    c.city,
+                    c.region,
+                    c.featured_image_url,
                     c.visibility_status AS campaign_visibility,
                     c.verification_summary,
                     c.published_at,
                     c.updated_at AS campaign_updated_at,
                     comp.name_ar AS company_name_ar,
                     comp.name_en AS company_name_en,
+                    (SELECT ct.origin FROM campaign_transportation ct WHERE ct.campaign_id = c.id AND ct.origin IS NOT NULL AND ct.origin != '' ORDER BY (ct.route_type = 'city_to_makkah') DESC, ct.id ASC LIMIT 1) AS departure_city,
                     latest_rev.notes AS latest_feedback_notes,
                     latest_rev.action AS latest_review_action,
                     latest_rev.created_at AS latest_feedback_date
                 FROM campaign_submissions cs
                 LEFT JOIN campaigns c ON cs.campaign_id = c.id
                 LEFT JOIN companies comp ON (cs.company_id = comp.id OR c.company_id = comp.id)
+                LEFT JOIN campaign_categories cat ON c.category_id = cat.id
                 LEFT JOIN (
                     SELECT 
                         ara.entity_id,
@@ -120,7 +132,8 @@ class RepresentativeDashboardRepository extends BaseRepository
             $stmt->bindValue(':rep_id2', $repUserId, PDO::PARAM_INT);
             $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
             $stmt->execute();
-            return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            return $this->attachCanonicalCoverMedia($rows);
         } catch (Throwable $e) {
             error_log('RepresentativeDashboardRepository::getRecentSubmissions error: ' . $e->getMessage());
             return [];
@@ -469,7 +482,13 @@ class RepresentativeDashboardRepository extends BaseRepository
             $params[':season'] = (int)$filters['season'];
         }
 
-        // 3. Status filter
+        // 3. Review scope (exclude pure draft/archived unless explicitly queried)
+        $isReviewScope = !empty($filters['review_scope']);
+        if ($isReviewScope) {
+            $where[] = "(cs.submission_status IN ('submitted', 'under_review', 'changes_requested', 'approved', 'rejected') OR c.visibility_status IN ('submitted', 'under_review', 'changes_requested', 'approved', 'published', 'rejected'))";
+        }
+
+        // 4. Status filter
         if (!empty($filters['status']) && $filters['status'] !== 'all') {
             $status = trim((string)$filters['status']);
             switch ($status) {
@@ -483,7 +502,9 @@ class RepresentativeDashboardRepository extends BaseRepository
                     $where[] = "(cs.submission_status = 'changes_requested' OR c.visibility_status = 'changes_requested')";
                     break;
                 case 'approved':
-                    $where[] = "(cs.submission_status = 'approved' OR c.visibility_status = 'approved')";
+                    $where[] = $isReviewScope
+                        ? "(cs.submission_status = 'approved' OR c.visibility_status IN ('approved', 'published'))"
+                        : "(cs.submission_status = 'approved' OR c.visibility_status = 'approved')";
                     break;
                 case 'published':
                     $where[] = "c.visibility_status = 'published'";
@@ -499,10 +520,12 @@ class RepresentativeDashboardRepository extends BaseRepository
 
         $whereSql = implode(' AND ', $where);
 
-        // 4. Safe whitelist sort
+        // 5. Safe whitelist sort
         $sortMap = [
             'updated_desc' => 'COALESCE(cs.updated_at, c.updated_at, cs.created_at) DESC, cs.id DESC',
             'updated_asc'  => 'COALESCE(cs.updated_at, c.updated_at, cs.created_at) ASC, cs.id ASC',
+            'price_desc'   => 'COALESCE(c.price, 0) DESC, cs.id DESC',
+            'price_asc'    => 'COALESCE(c.price, 99999999) ASC, cs.id ASC',
             'name_asc'     => 'COALESCE(c.campaign_name_ar, c.campaign_name_en, cs.id) ASC',
         ];
         $orderBy = $sortMap[$sort] ?? $sortMap['updated_desc'];
@@ -549,24 +572,32 @@ class RepresentativeDashboardRepository extends BaseRepository
                     cs.created_at AS submission_created_at,
                     cs.updated_at AS submission_updated_at,
                     c.id AS real_campaign_id,
+                    c.category_id,
+                    cat.name_ar AS category_name_ar,
+                    cat.name_en AS category_name_en,
                     c.campaign_name_ar,
                     c.campaign_name_en,
                     c.permit_number,
                     c.price,
                     c.price_currency,
                     c.season_year,
+                    c.city,
+                    c.region,
+                    c.featured_image_url,
                     c.visibility_status AS campaign_visibility,
                     c.verification_summary,
                     c.published_at,
                     c.updated_at AS campaign_updated_at,
                     comp.name_ar AS company_name_ar,
                     comp.name_en AS company_name_en,
+                    (SELECT ct.origin FROM campaign_transportation ct WHERE ct.campaign_id = c.id AND ct.origin IS NOT NULL AND ct.origin != '' ORDER BY (ct.route_type = 'city_to_makkah') DESC, ct.id ASC LIMIT 1) AS departure_city,
                     latest_rev.notes AS latest_feedback_notes,
                     latest_rev.action AS latest_review_action,
                     latest_rev.created_at AS latest_feedback_date
                 FROM campaign_submissions cs
                 LEFT JOIN campaigns c ON cs.campaign_id = c.id
                 LEFT JOIN companies comp ON (cs.company_id = comp.id OR c.company_id = comp.id)
+                LEFT JOIN campaign_categories cat ON c.category_id = cat.id
                 LEFT JOIN (
                     SELECT 
                         ara.entity_id,
@@ -594,6 +625,7 @@ class RepresentativeDashboardRepository extends BaseRepository
             $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
             $stmt->execute();
             $items = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $items = $this->attachCanonicalCoverMedia($items);
         } catch (Throwable $e) {
             error_log('RepresentativeDashboardRepository::paginateRepresentativeCampaigns error: ' . $e->getMessage());
         }
@@ -605,5 +637,64 @@ class RepresentativeDashboardRepository extends BaseRepository
             'perPage'     => $perPage,
             'totalPages'  => (int)ceil($total / $perPage),
         ];
+    }
+
+    /**
+     * Enrich representative campaign rows with canonical cover_image variants & normalized featured_image_url
+     * identical to the public CampaignService contract.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function attachCanonicalCoverMedia(array $rows): array
+    {
+        if (empty($rows)) {
+            return $rows;
+        }
+
+        try {
+            $mediaRepo = new MediaRepository($this->db);
+            $mediaService = new MediaService($mediaRepo);
+
+            foreach ($rows as &$row) {
+                $campId = (int)($row['real_campaign_id'] ?? $row['campaign_id'] ?? 0);
+                $coverMedia = $campId > 0 ? $mediaRepo->getPrimaryForEntity('campaign', $campId, 'cover') : null;
+                if (!$coverMedia && $campId > 0 && empty($row['featured_image_url'])) {
+                    $coverMedia = $mediaRepo->getPrimaryForEntity('campaign', $campId, 'gallery');
+                }
+                $coverFormatted = $coverMedia ? $mediaService->formatMediaForDisplay($coverMedia) : null;
+
+                $rawFeatured = $row['featured_image_url'] ?? null;
+                $featuredUrl = $coverFormatted['url'] ?? (
+                    !empty($rawFeatured)
+                        ? (str_starts_with((string)$rawFeatured, 'http')
+                            ? (string)$rawFeatured
+                            : asset_url((string)$rawFeatured))
+                        : null
+                );
+
+                if (!$coverFormatted && $featuredUrl) {
+                    $coverFormatted = [
+                        'id'            => 0,
+                        'media_id'      => 0,
+                        'url'           => $featuredUrl,
+                        'original_url'  => $featuredUrl,
+                        'thumbnail_url' => $featuredUrl,
+                        'card_url'      => $featuredUrl,
+                        'detail_url'    => $featuredUrl,
+                        'is_primary'    => true,
+                        'role'          => 'cover',
+                    ];
+                }
+
+                $row['cover_image'] = $coverFormatted;
+                $row['featured_image_url'] = $featuredUrl;
+            }
+            unset($row);
+        } catch (Throwable $e) {
+            error_log('RepresentativeDashboardRepository::attachCanonicalCoverMedia error: ' . $e->getMessage());
+        }
+
+        return $rows;
     }
 }

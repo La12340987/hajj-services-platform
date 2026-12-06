@@ -46,9 +46,25 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (!mounted) return;
 
-    // 4. Decide initial navigation destination
-    // Welcome screen shown immediately after minimal Splash initialization
-    Navigator.of(context).pushReplacementNamed(AppRoutes.welcome);
+    // 4. Decide initial navigation destination based on canonical session restoration and role
+    final auth = Provider.of<AuthProvider?>(context, listen: false);
+    final user = auth?.currentUser;
+
+    if (auth?.isAuthenticated == true && user != null) {
+      if (user.isRepresentative) {
+        if (user.isApprovedRepresentative) {
+          Navigator.of(context).pushReplacementNamed(AppRoutes.representativeDashboard);
+        } else {
+          Navigator.of(context).pushReplacementNamed(AppRoutes.representativePending);
+        }
+      } else {
+        // Pilgrim / default user
+        Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+      }
+    } else {
+      // Unauthenticated / fresh launch
+      Navigator.of(context).pushReplacementNamed(AppRoutes.welcome);
+    }
   }
 
   @override

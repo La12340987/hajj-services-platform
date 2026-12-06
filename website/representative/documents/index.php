@@ -460,12 +460,11 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                                 <!-- Actions Toolbar -->
                                 <td style="text-align: center;">
-                                    <div style="display: inline-flex; align-items: center; gap: 0.35rem; justify-content: center;">
+                                    <div class="admin-table-actions">
                                         
                                         <!-- View Details -->
                                         <a href="<?= base_url('website/representative/documents/view.php?id=' . (int)$doc['id']) ?>" 
-                                           class="admin-btn admin-btn-outline" 
-                                           style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm);" 
+                                           class="admin-action-icon-btn admin-action-view" 
                                            title="<?= $isRtl ? 'عرض تفاصيل المستند' : 'View Document Details' ?>"
                                            aria-label="<?= $isRtl ? 'عرض تفاصيل المستند' : 'View Document Details' ?>">
                                             <?= icon('eye', 'icon-xs') ?>
@@ -473,8 +472,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                                         <!-- Download File -->
                                         <a href="<?= base_url('website/representative/documents/download.php?id=' . (int)$doc['id']) ?>" 
-                                           class="admin-btn admin-btn-outline" 
-                                           style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm);" 
+                                           class="admin-action-icon-btn admin-action-view" 
                                            title="<?= $isRtl ? 'تحميل الملف' : 'Download File' ?>"
                                            aria-label="<?= $isRtl ? 'تحميل الملف' : 'Download File' ?>">
                                             <?= icon('download', 'icon-xs') ?>
@@ -484,8 +482,8 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                         <?php if ($isPdf || $isImage): ?>
                                             <a href="<?= base_url('website/representative/documents/download.php?id=' . (int)$doc['id'] . '&preview=1') ?>" 
                                                target="_blank" 
-                                               class="admin-btn admin-btn-outline" 
-                                               style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm);" 
+                                               rel="noopener"
+                                               class="admin-action-icon-btn admin-action-view" 
                                                title="<?= $isRtl ? 'معاينة سريعة' : 'Preview' ?>"
                                                aria-label="<?= $isRtl ? 'معاينة سريعة' : 'Preview' ?>">
                                                 <?= icon('external-link', 'icon-xs') ?>
@@ -495,33 +493,30 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                         <!-- Replace & Delete (Editable Submissions Only) -->
                                         <?php if (!empty($doc['is_editable'])): ?>
                                             <a href="<?= base_url('website/representative/documents/upload.php?replace_id=' . (int)$doc['id']) ?>" 
-                                               class="admin-btn admin-btn-outline" 
-                                               style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm);" 
+                                               class="admin-action-icon-btn admin-action-edit" 
                                                title="<?= $isRtl ? 'استبدال / تعديل' : 'Replace / Edit' ?>"
                                                aria-label="<?= $isRtl ? 'استبدال / تعديل' : 'Replace / Edit' ?>">
                                                 <?= icon('edit-3', 'icon-xs') ?>
                                             </a>
 
-                                            <form action="" method="POST" style="display: inline;" onsubmit="return confirm('<?= $isRtl ? 'هل أنت متأكد من رغبتك في حذف هذا المستند؟' : 'Are you sure you want to delete this document?' ?>');">
+                                            <form action="" method="POST" style="display: inline; margin: 0;" onsubmit="return confirm('<?= $isRtl ? 'هل أنت متأكد من رغبتك في حذف هذا المستند؟' : 'Are you sure you want to delete this document?' ?>');">
                                                 <?= render_csrf_field() ?>
                                                 <input type="hidden" name="action" value="delete">
                                                 <input type="hidden" name="document_id" value="<?= (int)$doc['id'] ?>">
                                                 <button type="submit" 
-                                                        class="admin-btn admin-btn-outline" 
-                                                        style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: #dc2626; border-color: rgba(220, 38, 38, 0.25);" 
+                                                        class="admin-action-icon-btn admin-action-trash" 
                                                         title="<?= $isRtl ? 'حذف المستند' : 'Delete Document' ?>"
                                                         aria-label="<?= $isRtl ? 'حذف المستند' : 'Delete Document' ?>">
                                                     <?= icon('trash-2', 'icon-xs') ?>
                                                 </button>
                                             </form>
                                         <?php else: ?>
-                                            <span class="admin-btn admin-btn-outline" 
-                                                  style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); opacity: 0.45; cursor: not-allowed;" 
-                                                  title="<?= $isRtl ? 'مقفل (طلب التقديم قيد المراجعة أو معتمد)' : 'Locked (Submission under review or approved)' ?>">
+                                            <span class="admin-action-icon-btn admin-action-locked" 
+                                                  title="<?= $isRtl ? 'مقفل (طلب التقديم قيد المراجعة أو معتمد)' : 'Locked (Submission under review or approved)' ?>"
+                                                  aria-label="<?= $isRtl ? 'مقفل' : 'Locked' ?>">
                                                 <?= icon('lock', 'icon-xs') ?>
                                             </span>
                                         <?php endif; ?>
-
                                     </div>
                                 </td>
                             </tr>

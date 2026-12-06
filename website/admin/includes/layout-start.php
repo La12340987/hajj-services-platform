@@ -28,8 +28,8 @@ $siteTitle = $siteTitle ?? ($isRtl ? 'لوحة تحكم حجك | الإدارة 
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Design System & Admin Stylesheet -->
-    <link rel="stylesheet" href="<?= base_url('website/css/main.css') ?>">
-    <link rel="stylesheet" href="<?= base_url('website/css/admin.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('website/css/main.css?v=' . filemtime(dirname(__DIR__, 2) . '/css/main.css')) ?>">
+    <link rel="stylesheet" href="<?= base_url('website/css/admin.css?v=' . filemtime(dirname(__DIR__, 2) . '/css/admin.css')) ?>">
 
     <!-- Inline Theme Preference Applicator (Prevents Flash of Light Mode) -->
     <script>

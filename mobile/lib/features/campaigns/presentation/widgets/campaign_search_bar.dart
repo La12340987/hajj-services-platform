@@ -8,7 +8,7 @@ class CampaignSearchBar extends StatefulWidget {
   final ValueChanged<String> onQueryChanged;
   final VoidCallback onClear;
   final VoidCallback onFilterTap;
-  final VoidCallback onSortTap;
+  final VoidCallback? onSortTap;
   final int activeFilterCount;
   final String currentSort;
 
@@ -18,7 +18,7 @@ class CampaignSearchBar extends StatefulWidget {
     required this.onQueryChanged,
     required this.onClear,
     required this.onFilterTap,
-    required this.onSortTap,
+    this.onSortTap,
     required this.activeFilterCount,
     required this.currentSort,
   });
@@ -81,7 +81,9 @@ class _CampaignSearchBarState extends State<CampaignSearchBar> {
                   color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                 ),
                 decoration: InputDecoration(
-                  hintText: context.tr('catalog.search_placeholder'),
+                  hintText: context.isRtl
+                      ? 'ابحث باسم الحملة أو الشركة...'
+                      : 'Search by campaign or company...',
                   hintStyle: TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 12.5,
@@ -163,33 +165,34 @@ class _CampaignSearchBarState extends State<CampaignSearchBar> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
-
-          // 3. Sort Action Button
-          Material(
-            color: isDark ? AppColors.darkSurfaceSecondary : AppColors.warmCream,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              onTap: widget.onSortTap,
+          // 3. Optional Sort Action Button
+          if (widget.onSortTap != null) ...[
+            const SizedBox(width: 8),
+            Material(
+              color: isDark ? AppColors.darkSurfaceSecondary : AppColors.warmCream,
               borderRadius: BorderRadius.circular(12),
-              child: Container(
-                height: 48,
-                width: 48,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                    width: 1,
+              child: InkWell(
+                onTap: widget.onSortTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: 48,
+                  width: 48,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                      width: 1,
+                    ),
                   ),
-                ),
-                child: Icon(
-                  Icons.swap_vert_rounded,
-                  size: 22,
-                  color: isDark ? AppColors.gold : AppColors.deepEmerald,
+                  child: Icon(
+                    Icons.swap_vert_rounded,
+                    size: 22,
+                    color: isDark ? AppColors.gold : AppColors.deepEmerald,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

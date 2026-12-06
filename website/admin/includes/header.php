@@ -56,18 +56,17 @@ $currentAdminUri = $currentAdminUri ?? current_admin_uri();
         </button>
 
         <?php
-            // Operational Notifications Provider for Admin Header
-            if (!isset($adminNotifications)) {
-                require_once dirname(__DIR__, 3) . '/backend/services/AdminDashboardService.php';
-                try {
-                    $dashboardService = new \HajjPlatform\Services\AdminDashboardService();
-                    $adminNotifications = $dashboardService->getOperationalNotifications(6);
-                } catch (\Throwable $e) {
-                    $adminNotifications = ['count' => 0, 'rep_count' => 0, 'camp_count' => 0, 'items' => []];
-                }
+            // Event-Driven Notifications Provider for Admin Header
+            require_once dirname(__DIR__, 3) . '/backend/repositories/NotificationRepository.php';
+            try {
+                $notifRepo = new \HajjPlatform\Repositories\NotificationRepository();
+                $adminUserId = (int)($user['id'] ?? 0);
+                $notifCount = $notifRepo->getUnreadCount($adminUserId);
+                $notifItems = $notifRepo->getLatest($adminUserId, 8);
+            } catch (\Throwable) {
+                $notifCount = 0;
+                $notifItems = [];
             }
-            $notifCount = (int)($adminNotifications['count'] ?? 0);
-            $notifItems = $adminNotifications['items'] ?? [];
         ?>
 
         <!-- Operational Notifications Dropdown Trigger & Panel -->
@@ -76,7 +75,7 @@ $currentAdminUri = $currentAdminUri ?? current_admin_uri();
                 type="button" 
                 class="header-action-btn" 
                 id="admin-notifications-toggle" 
-                title="<?= $isRtl ? 'الإشعارات التشغيلية' : 'Operational Notifications' ?>" 
+                title="<?= $isRtl ? 'الإشعارات' : 'Notifications' ?>" 
                 aria-label="<?= $isRtl ? 'الإشعارات' : 'Notifications' ?>"
                 aria-haspopup="menu"
                 aria-expanded="false"
@@ -84,7 +83,7 @@ $currentAdminUri = $currentAdminUri ?? current_admin_uri();
             >
                 <?= icon('bell', 'icon-sm') ?>
                 <?php if ($notifCount > 0): ?>
-                    <span class="header-badge-count" aria-label="<?= $isRtl ? $notifCount . ' إجراء معلق' : $notifCount . ' pending actions' ?>">
+                    <span class="header-badge-count" aria-label="<?= $isRtl ? $notifCount . ' إشعار غير مقروء' : $notifCount . ' unread notifications' ?>">
                         <?= $notifCount > 99 ? '99+' : $notifCount ?>
                     </span>
                 <?php endif; ?>
@@ -95,12 +94,21 @@ $currentAdminUri = $currentAdminUri ?? current_admin_uri();
                 <!-- Dropdown Header -->
                 <div class="header-notifications-dropdown-header">
                     <div class="header-notifications-title-wrap">
-                        <span class="header-notifications-title"><?= $isRtl ? 'الإشعارات التشغيلية' : 'Notifications' ?></span>
-                        <?php if ($notifCount > 0): ?>
-                            <span class="header-notifications-badge">
-                                <?= $isRtl ? $notifCount . ' إجراء معلق' : $notifCount . ' pending' ?>
-                            </span>
-                        <?php endif; ?>
+                        <span class="header-notifications-title"><?= $isRtl ? 'الإشعارات' : 'Notifications' ?></span>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <?php if ($notifCount > 0): ?>
+                                <span class="header-notifications-badge">
+                                    <?= $isRtl ? $notifCount . ' غير مقروء' : $notifCount . ' unread' ?>
+                                </span>
+                                <form action="<?= base_url('website/notifications/mark_all_read.php') ?>" method="POST" style="margin: 0;">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="return_url" value="<?= e(current_url()) ?>">
+                                    <button type="submit" class="header-notifications-mark-read-btn" title="<?= $isRtl ? 'تحديد الكل كمقروء' : 'Mark all as read' ?>">
+                                        <?= $isRtl ? 'تحديد الكل كمقروء' : 'Mark all as read' ?>
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </div>
 
@@ -115,34 +123,38 @@ $currentAdminUri = $currentAdminUri ?? current_admin_uri();
                                 <?= $isRtl ? 'لا توجد إشعارات جديدة' : 'No new notifications' ?>
                             </p>
                             <span class="header-notifications-empty-sub">
-                                <?= $isRtl ? 'كافة المهام التشغيلية ومراجعات الحسابات مكتملة حالياً.' : 'All operational reviews and accounts are up to date.' ?>
+                                <?= $isRtl ? 'كافة الأحداث والطلبات محدثة حتى الآن.' : 'All operational reviews and accounts are up to date.' ?>
                             </span>
                         </div>
                     <?php else: ?>
-                        <?php foreach ($notifItems as $item): ?>
+                        <?php foreach ($notifItems as $notifItem): ?>
                             <?php 
-                                $isRepReq = ($item['queue_type'] ?? '') === 'representative_account';
-                                $itemUrl = base_url($item['action_url'] ?? 'website/admin/index.php');
-                                $itemTitle = $isRtl 
-                                    ? ($isRepReq ? 'طلب حساب ممثل حملة جديد' : 'حملة بانتظار المراجعة')
-                                    : ($isRepReq ? 'New Representative Account Request' : 'Campaign Pending Review');
+                                $isUnread = empty($notifItem['read_at']);
+                                $itemUrl = base_url('website/notifications/read.php?id=' . (int)$notifItem['id']);
+                                $nType = (string)$notifItem['type'];
                                 
-                                $itemSub = $isRtl
-                                    ? ($isRepReq ? ($item['representative_name'] ?: 'طلب جديد بانتظار مراجعة الإدارة.') : ($item['campaign_name_ar'] ?: $item['company_name_ar'] ?: 'حملة جديدة بانتظار مراجعة النشر.'))
-                                    : ($isRepReq ? ($item['representative_name'] ?: 'New request awaiting admin review.') : ($item['campaign_name_en'] ?: $item['company_name_en'] ?: 'New campaign awaiting review.'));
+                                $iconName = match(true) {
+                                    str_contains($nType, 'contact') => 'mail',
+                                    str_contains($nType, 'campaign') => 'clipboard',
+                                    str_contains($nType, 'rep') || str_contains($nType, 'user') => 'user',
+                                    str_contains($nType, 'company') => 'building',
+                                    default => 'bell'
+                                };
                                 
-                                $timeStr = '';
-                                if (!empty($item['submitted_at'])) {
-                                    $timeStr = date('Y-m-d H:i', strtotime($item['submitted_at']));
-                                }
+                                $timeStr = !empty($notifItem['created_at']) ? date('Y-m-d H:i', strtotime($notifItem['created_at'])) : '';
                             ?>
-                            <a href="<?= e($itemUrl) ?>" class="header-notification-item" role="menuitem">
-                                <div class="header-notification-icon <?= $isRepReq ? 'is-rep' : 'is-camp' ?>">
-                                    <?= icon($isRepReq ? 'user' : 'clipboard', 'icon-sm') ?>
+                            <a href="<?= e($itemUrl) ?>" class="header-notification-item <?= $isUnread ? 'is-unread' : '' ?>" role="menuitem">
+                                <div class="header-notification-icon">
+                                    <?= icon($iconName, 'icon-sm') ?>
                                 </div>
                                 <div class="header-notification-content">
-                                    <div class="header-notification-item-title"><?= e($itemTitle) ?></div>
-                                    <div class="header-notification-item-sub"><?= e($itemSub) ?></div>
+                                    <div class="header-notification-item-title" style="display: flex; align-items: center; gap: 0.35rem;">
+                                        <?php if ($isUnread): ?>
+                                            <span style="width: 6px; height: 6px; border-radius: 50%; background: var(--color-primary, #184734); flex-shrink: 0;"></span>
+                                        <?php endif; ?>
+                                        <span><?= e($notifItem['title']) ?></span>
+                                    </div>
+                                    <div class="header-notification-item-sub"><?= e(mb_substr($notifItem['message'], 0, 85)) ?><?= mb_strlen($notifItem['message']) > 85 ? '...' : '' ?></div>
                                     <?php if ($timeStr): ?>
                                         <div class="header-notification-item-time">
                                             <?= icon('clock', 'icon-xs') ?>
@@ -152,13 +164,14 @@ $currentAdminUri = $currentAdminUri ?? current_admin_uri();
                                 </div>
                             </a>
                         <?php endforeach; ?>
+                        <?php unset($notifItem); ?>
                     <?php endif; ?>
                 </div>
 
-                <!-- Footer Action to Operational Queue -->
+                <!-- Footer Action to View All Notifications -->
                 <div class="header-notifications-dropdown-footer">
-                    <a href="<?= base_url('website/admin/index.php#review-queue') ?>" class="header-notifications-view-all">
-                        <span><?= $isRtl ? 'عرض جميع المهام المعلقة' : 'View all pending tasks' ?></span>
+                    <a href="<?= base_url('website/admin/notifications/index.php') ?>" class="header-notifications-view-all">
+                        <span><?= $isRtl ? 'عرض جميع الإشعارات' : 'View all notifications' ?></span>
                         <?= icon($isRtl ? 'arrow-left' : 'arrow-right', 'icon-xs') ?>
                     </a>
                 </div>

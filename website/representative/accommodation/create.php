@@ -206,7 +206,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <div style="margin-bottom: 2rem;">
                     <h3 style="font-size: 1.05rem; font-weight: 800; color: var(--admin-text-title); margin: 0 0 1.25rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--admin-border-subtle); display: flex; align-items: center; gap: 0.5rem;">
                         <?= icon('map-pin', 'icon-xs') ?>
-                        <span><?= $isRtl ? 'ارتباط الحملة وموقع السكن' : 'Campaign & Location Linkage' ?></span>
+                        <span><?= $isRtl ? 'ارتباط الحملة ونوع السكن' : 'Campaign & Location Linkage' ?></span>
                     </h3>
 
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">

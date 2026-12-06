@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/backend/bootstrap.php';
-require_once dirname(__DIR__) . '/website/includes/icons.php';
+require_once __DIR__ . '/includes/icons.php';
 
 use HajjPlatform\Core\Session;
 use HajjPlatform\Services\AccountService;
@@ -33,9 +33,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'update_profile') {
         $res = $accountService->updatePersonalInfo($userId, [
-            'full_name' => $_POST['full_name'] ?? '',
-            'email'     => $_POST['email'] ?? '',
-            'phone'     => $_POST['phone'] ?? '',
+            'full_name'   => $_POST['full_name'] ?? '',
+            'email'       => $_POST['email'] ?? '',
+            'phone'       => $_POST['phone'] ?? '',
+            'nationality' => $_POST['nationality'] ?? '',
+            'national_id' => $_POST['national_id'] ?? '',
         ]);
 
         if ($res['success']) {
@@ -91,6 +93,11 @@ $avatarSrc = !empty($freshUser['avatar_url'])
 $isAdmin = (($freshUser['role_code'] ?? '') === 'admin');
 $isRep = (($freshUser['role_code'] ?? '') === 'campaign_representative');
 $isApprovedRep = $isRep && (($freshUser['approval_status'] ?? '') === 'approved') && ((int)($freshUser['is_active'] ?? 1) === 1);
+
+// Route Pilgrim to the dedicated Public Pilgrim Account Experience
+if (!$isAdmin && !$isApprovedRep) {
+    redirect(base_url('website/account/index.php'));
+}
 
 // Active page state: Strict - NO sidebar module active for Profile
 $activeAdminPage = '';
@@ -205,6 +212,42 @@ $dashboardUrl = $isApprovedRep
                                 required 
                                 class="profile-input" 
                                 dir="ltr"
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Nationality & National ID / Iqama -->
+                    <div class="profile-form-row">
+                        <!-- Nationality -->
+                        <div class="profile-field-group">
+                            <label for="field-nationality" class="profile-label">
+                                <?= $isRtl ? 'الجنسية' : 'Nationality' ?>
+                            </label>
+                            <input 
+                                type="text" 
+                                id="field-nationality" 
+                                name="nationality" 
+                                value="<?= e($freshUser['nationality'] ?? '') ?>" 
+                                maxlength="80"
+                                class="profile-input" 
+                                placeholder="<?= $isRtl ? 'مثال: سعودي' : 'e.g. Saudi' ?>"
+                            >
+                        </div>
+
+                        <!-- National ID / Iqama -->
+                        <div class="profile-field-group">
+                            <label for="field-national-id" class="profile-label">
+                                <?= $isRtl ? 'رقم الهوية / الإقامة' : 'National ID / Iqama Number' ?>
+                            </label>
+                            <input 
+                                type="text" 
+                                id="field-national-id" 
+                                name="national_id" 
+                                value="<?= e($freshUser['national_id'] ?? '') ?>" 
+                                maxlength="50"
+                                class="profile-input" 
+                                dir="ltr"
+                                placeholder="<?= $isRtl ? 'أدخل رقم الهوية أو الإقامة' : 'Enter National ID or Iqama' ?>"
                             >
                         </div>
                     </div>

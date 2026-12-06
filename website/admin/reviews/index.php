@@ -234,18 +234,18 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
     </section>
 
     <!-- 4. Search & Filter Toolbar -->
-    <section class="admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
-        <form method="GET" action="<?= base_url('website/admin/reviews/index.php') ?>" class="toolbar-form" role="search">
-            <div class="toolbar-main-row">
+    <section class="admin-filter-panel admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
+        <form method="GET" action="<?= base_url('website/admin/reviews/index.php') ?>" class="admin-filter-form toolbar-form" role="search">
+            <div class="admin-filter-grid toolbar-main-row">
                 <!-- Wide Search Input -->
-                <div class="toolbar-search-box">
-                    <span class="toolbar-search-icon">
+                <div class="admin-filter-search toolbar-search-box">
+                    <span class="admin-filter-search-icon toolbar-search-icon">
                         <?= icon('search', 'icon-sm') ?>
                     </span>
                     <input 
                         type="search" 
                         name="search" 
-                        class="toolbar-search-input" 
+                        class="admin-filter-search-input toolbar-search-input" 
                         value="<?= e($search) ?>" 
                         placeholder="<?= $isRtl ? 'البحث في المراجعات، المستخدمين، الحملات...' : 'Search reviews, users, campaigns...' ?>"
                         aria-label="<?= $isRtl ? 'البحث في المراجعات' : 'Search reviews' ?>"
@@ -257,7 +257,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <div class="toolbar-filter-cluster">
                     <!-- Campaign Filter -->
                     <?php if (!empty($campaignsList)): ?>
-                        <select name="campaign_id" class="admin-select" aria-label="<?= $isRtl ? 'الحملة' : 'Campaign' ?>">
+                        <select name="campaign_id" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الحملة' : 'Campaign' ?>">
                             <option value="all" <?= $campaignId === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة الحملات' : 'All Campaigns' ?></option>
                             <?php foreach ($campaignsList as $camp): ?>
                                 <option value="<?= (int)$camp['id'] ?>" <?= (string)$campaignId === (string)$camp['id'] ? 'selected' : '' ?>>
@@ -268,7 +268,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     <?php endif; ?>
 
                     <!-- Review Status Filter -->
-                    <select name="status" class="admin-select" aria-label="<?= $isRtl ? 'حالة المراجعة' : 'Review Status' ?>">
+                    <select name="status" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'حالة المراجعة' : 'Review Status' ?>">
                         <option value="all" <?= $status === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة الحالات' : 'All Statuses' ?></option>
                         <?php foreach ($statusMetadata as $sKey => $sMeta): ?>
                             <option value="<?= e($sKey) ?>" <?= $status === $sKey ? 'selected' : '' ?>>
@@ -278,7 +278,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Rating Filter -->
-                    <select name="rating" class="admin-select" aria-label="<?= $isRtl ? 'التقييم' : 'Rating' ?>">
+                    <select name="rating" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'التقييم' : 'Rating' ?>">
                         <option value="all" <?= $rating === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة التقييمات' : 'All Ratings' ?></option>
                         <option value="5" <?= $rating === '5' ? 'selected' : '' ?>>5 <?= $isRtl ? 'نجوم (ممتاز)' : 'Stars (Excellent)' ?></option>
                         <option value="4" <?= $rating === '4' ? 'selected' : '' ?>>4 <?= $isRtl ? 'نجوم (جيد جداً)' : 'Stars (Very Good)' ?></option>
@@ -288,7 +288,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Date Range Filter -->
-                    <select name="date_range" class="admin-select" aria-label="<?= $isRtl ? 'الفترة' : 'Date Range' ?>">
+                    <select name="date_range" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الفترة' : 'Date Range' ?>">
                         <?php foreach ($dateRangeLabels as $drKey => $drLbl): ?>
                             <option value="<?= e($drKey) ?>" <?= $dateRange === $drKey ? 'selected' : '' ?>>
                                 <?= e($isRtl ? $drLbl['ar'] : $drLbl['en']) ?>
@@ -296,19 +296,20 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <?php endforeach; ?>
                     </select>
 
-                    <!-- Filter Submit Button -->
-                    <button type="submit" class="admin-btn admin-btn-gold">
-                        <?= icon('filter', 'icon-xs') ?>
-                        <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
-                    </button>
+                    <!-- Action Buttons -->
+                    <div class="admin-filter-actions">
+                        <button type="submit" class="admin-btn admin-btn-gold admin-filter-submit">
+                            <?= icon('filter', 'icon-xs') ?>
+                            <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
+                        </button>
 
-                    <!-- Reset Filter Button -->
-                    <?php if ($hasActiveFilters): ?>
-                        <a href="<?= base_url('website/admin/reviews/index.php') ?>" class="admin-btn admin-btn-outline" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
-                            <?= icon('refresh', 'icon-xs') ?>
-                            <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
-                        </a>
-                    <?php endif; ?>
+                        <?php if ($hasActiveFilters): ?>
+                            <a href="<?= base_url('website/admin/reviews/index.php') ?>" class="admin-btn admin-btn-outline admin-filter-reset" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
+                                <?= icon('refresh', 'icon-xs') ?>
+                                <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </form>
@@ -459,63 +460,58 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                     </td>
 
                                     <!-- Actions Column -->
-                                    <td>
-                                        <div class="review-actions-cluster">
+                                    <td style="text-align: center;">
+                                        <div class="admin-table-actions">
                                             <!-- View Details -->
-                                            <a href="<?= base_url('website/admin/reviews/view.php?id=' . (int)$item['id']) ?>" class="admin-btn admin-btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="<?= $isRtl ? 'معاينة المراجعة الكاملة والتدقيق' : 'View full review' ?>">
+                                            <a href="<?= base_url('website/admin/reviews/view.php?id=' . (int)$item['id']) ?>" class="admin-action-icon-btn admin-action-view" title="<?= $isRtl ? 'معاينة المراجعة الكاملة والتدقيق' : 'View full review' ?>" aria-label="<?= $isRtl ? 'معاينة المراجعة الكاملة والتدقيق' : 'View full review' ?>">
                                                 <?= icon('eye', 'icon-xs') ?>
-                                                <span><?= $isRtl ? 'معاينة' : 'View' ?></span>
                                             </a>
 
                                             <!-- Moderation Quick Transition Buttons (Strict POST + CSRF) -->
                                             <?php if ($revStatus === 'pending_moderation'): ?>
                                                 <!-- Approve Form -->
-                                                <form method="POST" action="<?= base_url('website/admin/reviews/action.php') ?>" style="display: inline;">
+                                                <form method="POST" action="<?= base_url('website/admin/reviews/action.php') ?>" style="display: inline; margin: 0;">
                                                     <?= csrf_field() ?>
                                                     <input type="hidden" name="review_id" value="<?= (int)$item['id'] ?>">
                                                     <input type="hidden" name="target_status" value="approved">
                                                     <input type="hidden" name="return_url" value="<?= e($currentUri) ?>">
-                                                    <button type="submit" class="admin-btn admin-btn-emerald" style="padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="<?= $isRtl ? 'اعتماد ونشر المراجعة' : 'Approve review' ?>">
+                                                    <button type="submit" class="admin-action-icon-btn admin-action-approve" title="<?= $isRtl ? 'اعتماد ونشر المراجعة' : 'Approve review' ?>" aria-label="<?= $isRtl ? 'اعتماد ونشر المراجعة' : 'Approve review' ?>">
                                                         <?= icon('check', 'icon-xs') ?>
-                                                        <span><?= $isRtl ? 'اعتماد' : 'Approve' ?></span>
                                                     </button>
                                                 </form>
 
                                                 <!-- Reject Form -->
-                                                <form method="POST" action="<?= base_url('website/admin/reviews/action.php') ?>" style="display: inline;">
+                                                <form method="POST" action="<?= base_url('website/admin/reviews/action.php') ?>" style="display: inline; margin: 0;">
                                                     <?= csrf_field() ?>
                                                     <input type="hidden" name="review_id" value="<?= (int)$item['id'] ?>">
                                                     <input type="hidden" name="target_status" value="rejected">
                                                     <input type="hidden" name="return_url" value="<?= e($currentUri) ?>">
-                                                    <button type="submit" class="admin-btn admin-btn-danger" style="padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="<?= $isRtl ? 'رفض المراجعة' : 'Reject review' ?>">
+                                                    <button type="submit" class="admin-action-icon-btn admin-action-reject" title="<?= $isRtl ? 'رفض المراجعة' : 'Reject review' ?>" aria-label="<?= $isRtl ? 'رفض المراجعة' : 'Reject review' ?>">
                                                         <?= icon('x', 'icon-xs') ?>
-                                                        <span><?= $isRtl ? 'رفض' : 'Reject' ?></span>
                                                     </button>
                                                 </form>
 
                                             <?php elseif ($revStatus === 'approved'): ?>
                                                 <!-- Archive / Hide Form -->
-                                                <form method="POST" action="<?= base_url('website/admin/reviews/action.php') ?>" style="display: inline;">
+                                                <form method="POST" action="<?= base_url('website/admin/reviews/action.php') ?>" style="display: inline; margin: 0;">
                                                     <?= csrf_field() ?>
                                                     <input type="hidden" name="review_id" value="<?= (int)$item['id'] ?>">
                                                     <input type="hidden" name="target_status" value="archived">
                                                     <input type="hidden" name="return_url" value="<?= e($currentUri) ?>">
-                                                    <button type="submit" class="admin-btn admin-btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="<?= $isRtl ? 'أرشفة وإخفاء المراجعة' : 'Archive review' ?>">
+                                                    <button type="submit" class="admin-action-icon-btn admin-action-archive" title="<?= $isRtl ? 'أرشفة وإخفاء المراجعة' : 'Archive review' ?>" aria-label="<?= $isRtl ? 'أرشفة وإخفاء المراجعة' : 'Archive review' ?>">
                                                         <?= icon('layers', 'icon-xs') ?>
-                                                        <span><?= $isRtl ? 'أرشفة' : 'Archive' ?></span>
                                                     </button>
                                                 </form>
 
                                             <?php else: ?>
                                                 <!-- Reset to Pending Form -->
-                                                <form method="POST" action="<?= base_url('website/admin/reviews/action.php') ?>" style="display: inline;">
+                                                <form method="POST" action="<?= base_url('website/admin/reviews/action.php') ?>" style="display: inline; margin: 0;">
                                                     <?= csrf_field() ?>
                                                     <input type="hidden" name="review_id" value="<?= (int)$item['id'] ?>">
                                                     <input type="hidden" name="target_status" value="pending_moderation">
                                                     <input type="hidden" name="return_url" value="<?= e($currentUri) ?>">
-                                                    <button type="submit" class="admin-btn admin-btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="<?= $isRtl ? 'إعادة لقيد المراجعة' : 'Reset to pending' ?>">
+                                                    <button type="submit" class="admin-action-icon-btn admin-action-view" title="<?= $isRtl ? 'إعادة لقيد المراجعة' : 'Reset to pending' ?>" aria-label="<?= $isRtl ? 'إعادة لقيد المراجعة' : 'Reset to pending' ?>">
                                                         <?= icon('refresh', 'icon-xs') ?>
-                                                        <span><?= $isRtl ? 'إعادة تدقيق' : 'Reset' ?></span>
                                                     </button>
                                                 </form>
                                             <?php endif; ?>

@@ -710,7 +710,9 @@ class RepresentativeDocumentsRepository extends BaseRepository
      */
     private function storeUploadedFile(array $file, int $submissionId): array
     {
-        $uploadBaseDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'website' . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'campaign_documents';
+        $uploadBaseDir = function_exists('web_root_path')
+            ? web_root_path('uploads/campaign_documents')
+            : (dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'website' . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'campaign_documents');
 
         if (!is_dir($uploadBaseDir)) {
             if (!mkdir($uploadBaseDir, 0755, true) && !is_dir($uploadBaseDir)) {
@@ -756,7 +758,9 @@ class RepresentativeDocumentsRepository extends BaseRepository
      */
     private function unlinkStoredFile(string $storedPath): void
     {
-        $webRoot = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'website';
+        $webRoot = function_exists('web_root_path')
+            ? web_root_path()
+            : (dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'website');
         $fullPath = $webRoot . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $storedPath);
 
         if (file_exists($fullPath) && is_file($fullPath)) {
@@ -774,7 +778,9 @@ class RepresentativeDocumentsRepository extends BaseRepository
      */
     public static function resolveSafeAbsolutePath(string $storedPath): ?string
     {
-        $webRoot = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'website';
+        $webRoot = function_exists('web_root_path')
+            ? web_root_path()
+            : (dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'website');
         $uploadDir = realpath($webRoot . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'campaign_documents');
         if (!$uploadDir) {
             return null;

@@ -3,8 +3,8 @@ import '../../../../app/localization/app_localization.dart';
 import '../../../../app/routes/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 
-/// Home Search Component
-/// Provides primary entry point into Hajj campaign catalog with backend translation keys
+/// Clean, compact full-width rounded search control
+/// Provides direct campaign search and compact filter action
 class HomeSearchBar extends StatefulWidget {
   const HomeSearchBar({super.key});
 
@@ -29,38 +29,45 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
     );
   }
 
+  void _openFilters() {
+    Navigator.of(context).pushNamed(AppRoutes.campaigns);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final placeholder = context.isRtl
+        ? 'ابحث باسم الحملة أو الشركة...'
+        : 'Search by campaign or company...';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
       child: Container(
-        padding: const EdgeInsets.all(4.0),
+        height: 48,
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-            width: 1,
+            width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
         child: Row(
           children: [
-            const SizedBox(width: 8),
+            const SizedBox(width: 14),
             Icon(
               Icons.search_rounded,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+              color: isDark ? AppColors.gold : AppColors.deepEmerald,
               size: 22,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: TextField(
                 controller: _searchController,
@@ -68,51 +75,44 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                 onSubmitted: (_) => _submitSearch(),
                 style: TextStyle(
                   fontFamily: 'Cairo',
-                  fontSize: 14,
+                  fontSize: 13.5,
                   color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                 ),
                 decoration: InputDecoration(
-                  hintText: context.tr('home.search_placeholder'),
+                  hintText: placeholder,
                   hintStyle: TextStyle(
                     fontFamily: 'Cairo',
-                    fontSize: 13,
+                    fontSize: 12.5,
                     color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                   ),
                   border: InputBorder.none,
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  contentPadding: EdgeInsets.zero,
                 ),
               ),
             ),
-            ElevatedButton(
-              onPressed: _submitSearch,
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                backgroundColor: AppColors.deepEmerald,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            // Compact filter button
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const Key('home_search_filter_button'),
+                onTap: _openFilters,
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  margin: const EdgeInsetsDirectional.only(end: 6),
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.darkSurfaceSecondary
+                        : AppColors.deepEmerald.withValues(alpha: 0.08),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.tune_rounded,
+                    size: 18,
+                    color: isDark ? AppColors.gold : AppColors.deepEmerald,
+                  ),
                 ),
-                elevation: 0,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    context.tr('home.explore_btn'),
-                    style: const TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    context.isRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
-                    size: 14,
-                  ),
-                ],
               ),
             ),
           ],

@@ -6,7 +6,7 @@ import '../../../campaigns/data/models/campaign_model.dart';
 import 'campaign_preview_card.dart';
 
 /// Featured Campaigns Section on Home
-/// Renders authentic published campaigns or an honest empty state with zero fake data
+/// Renders authentic published campaigns in a horizontal carousel or an honest empty state
 class HomeFeaturedCampaignsSection extends StatelessWidget {
   final List<CampaignModel> campaigns;
   final Set<int> favoriteIds;
@@ -22,43 +22,29 @@ class HomeFeaturedCampaignsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final double textScaleFactor = textScaler.scale(1.0).clamp(0.85, 1.35);
+    final double carouselHeight = (275.0 * textScaleFactor).clamp(270.0, 325.0);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0),
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Section Header
+          // Section Header: "حملات مميزة" + "عرض الكل"
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.tr('home.featured_title'),
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        context.tr('home.featured_subtitle'),
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextSecondary,
-                        ),
-                      ),
-                    ],
+                Text(
+                  context.isRtl ? 'حملات مميزة' : 'Featured Campaigns',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                   ),
                 ),
                 TextButton(
@@ -72,7 +58,7 @@ class HomeFeaturedCampaignsSection extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        context.tr('home.view_all'),
+                        context.isRtl ? 'عرض الكل' : 'View All',
                         style: TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 12,
@@ -80,7 +66,7 @@ class HomeFeaturedCampaignsSection extends StatelessWidget {
                           color: isDark ? AppColors.gold : AppColors.deepEmerald,
                         ),
                       ),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: 3),
                       Icon(
                         context.isRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
                         size: 13,
@@ -93,12 +79,12 @@ class HomeFeaturedCampaignsSection extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
 
           // Content: Real database campaigns OR Honest Context-Specific Empty State
           if (campaigns.isNotEmpty)
             SizedBox(
-              height: 236,
+              height: carouselHeight,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 scrollDirection: Axis.horizontal,
@@ -124,7 +110,7 @@ class HomeFeaturedCampaignsSection extends StatelessWidget {
   Widget _buildEmptyState(BuildContext context, bool isDark) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
         borderRadius: BorderRadius.circular(16),
@@ -133,90 +119,51 @@ class HomeFeaturedCampaignsSection extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: Center(
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.darkSurfaceSecondary
-                    : AppColors.deepEmerald.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.check_circle_outline_rounded,
-                size: 32,
-                color: AppColors.gold,
-              ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.darkSurfaceSecondary
+                  : AppColors.warmCream.withValues(alpha: 0.6),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 12),
-            Text(
-              context.tr('empty_state.campaigns_title'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-              ),
+            child: Icon(
+              Icons.campaign_outlined,
+              size: 22,
+              color: isDark ? AppColors.gold : AppColors.deepEmerald,
             ),
-            const SizedBox(height: 6),
-            Text(
-              context.tr('empty_state.campaigns_desc'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextSecondary,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).pushNamed(AppRoutes.campaigns),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 36),
-                    foregroundColor: isDark ? AppColors.gold : AppColors.deepEmerald,
-                    side: BorderSide(
-                      color: isDark ? AppColors.gold : AppColors.deepEmerald,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  ),
-                  child: Text(
-                    context.tr('home.explore_btn'),
-                    style: const TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
+                Text(
+                  context.tr('home.empty_featured_title'),
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                   ),
                 ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pushNamed(AppRoutes.login),
-                  child: Text(
-                    context.tr('home.rep_title'),
-                    style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextSecondary,
-                    ),
+                const SizedBox(height: 2),
+                Text(
+                  context.tr('home.empty_featured_desc'),
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                   ),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

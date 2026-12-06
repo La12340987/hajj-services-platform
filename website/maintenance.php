@@ -218,7 +218,7 @@ $pageTitle = ($locale === 'ar' ? 'المنصة قيد الصيانة المجد�
                     <?= $locale === 'ar' ? 'English Version' : 'النسخة العربية' ?>
                 </a>
                 <span style="color: #cbd5e1;">•</span>
-                <a href="<?= base_url('website/login.php') ?>" class="maintenance-link">
+                <a href="<?= base_url('website/auth/login.php') ?>" class="maintenance-link">
                     <?= $isRtl ? 'دخول المشرفين' : 'Admin Login' ?>
                 </a>
             </div>

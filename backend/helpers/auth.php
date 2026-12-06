@@ -49,6 +49,18 @@ function auth_role(): ?string
 }
 
 /**
+ * Check if the currently authenticated user has one of the specified roles
+ */
+function has_role(string|array $roles): bool
+{
+    static $service = null;
+    if ($service === null) {
+        $service = new AuthService();
+    }
+    return $service->hasRole($roles);
+}
+
+/**
  * Route Guard: Require authenticated user. Redirects guests to login page.
  */
 function require_auth(?string $redirectUrl = null): array
@@ -103,7 +115,7 @@ function require_role(string|array $allowedRoles, string $forbiddenRedirect = 'w
         http_response_code(403);
         $pageTitle = '403 - ' . __('common.forbidden');
         $isRtl = \HajjPlatform\Lang\I18n::isRtl();
-        require_once dirname(__DIR__, 2) . '/website/includes/header.php';
+        require_once web_root_path('includes/header.php');
         echo '<div class="container section-py" style="text-align: center; max-width: 600px;">';
         echo '<div class="card" style="padding: 3rem 1.5rem;">';
         echo '<h1 style="font-size: 2rem; color: #DC2626; margin-bottom: 0.75rem;">403</h1>';
@@ -112,7 +124,7 @@ function require_role(string|array $allowedRoles, string $forbiddenRedirect = 'w
         echo '<a href="' . base_url($forbiddenRedirect) . '" class="btn btn-primary">' . ($isRtl ? 'العودة للرئيسية' : 'Return Home') . '</a>';
         echo '</div>';
         echo '</div>';
-        require_once dirname(__DIR__, 2) . '/website/includes/footer.php';
+        require_once web_root_path('includes/footer.php');
         exit;
     }
 
@@ -139,7 +151,7 @@ function require_approved_representative(): array
         http_response_code(403);
         $pageTitle = '403 - ' . __('common.forbidden');
         $isRtl = \HajjPlatform\Lang\I18n::isRtl();
-        require_once dirname(__DIR__, 2) . '/website/includes/header.php';
+        require_once web_root_path('includes/header.php');
         echo '<div class="container section-py" style="text-align: center; max-width: 600px;">';
         echo '<div class="card" style="padding: 3rem 1.5rem;">';
         echo '<h1 style="font-size: 2rem; color: #DC2626; margin-bottom: 0.75rem;">403</h1>';
@@ -148,7 +160,7 @@ function require_approved_representative(): array
         echo '<a href="' . base_url('website/index.php') . '" class="btn btn-primary">' . ($isRtl ? 'العودة للرئيسية' : 'Return Home') . '</a>';
         echo '</div>';
         echo '</div>';
-        require_once dirname(__DIR__, 2) . '/website/includes/footer.php';
+        require_once web_root_path('includes/footer.php');
         exit;
     }
 
@@ -157,7 +169,7 @@ function require_approved_representative(): array
         http_response_code(403);
         $pageTitle = '403 - ' . __('auth.err_account_disabled');
         $isRtl = \HajjPlatform\Lang\I18n::isRtl();
-        require_once dirname(__DIR__, 2) . '/website/includes/header.php';
+        require_once web_root_path('includes/header.php');
         echo '<div class="container section-py" style="text-align: center; max-width: 600px;">';
         echo '<div class="card" style="padding: 3rem 1.5rem;">';
         echo '<h1 style="font-size: 2rem; color: #DC2626; margin-bottom: 0.75rem;">' . ($isRtl ? 'الحساب موقوف' : 'Account Suspended') . '</h1>';
@@ -165,7 +177,7 @@ function require_approved_representative(): array
         echo '<a href="' . base_url('website/auth/logout.php') . '" class="btn btn-outline">' . ($isRtl ? 'تسجيل الخروج' : 'Logout') . '</a>';
         echo '</div>';
         echo '</div>';
-        require_once dirname(__DIR__, 2) . '/website/includes/footer.php';
+        require_once web_root_path('includes/footer.php');
         exit;
     }
 

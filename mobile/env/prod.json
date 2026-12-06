@@ -1,0 +1,5 @@
+{
+  "HAJJK_ENV": "production",
+  "HAJJK_API_BASE_URL": "https://hajjk.online/api/v1"
+}
+

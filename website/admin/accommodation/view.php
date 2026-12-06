@@ -10,15 +10,23 @@ require_once dirname(__DIR__) . '/bootstrap.php';
 
 use HajjPlatform\Repositories\AdminAccommodationRepository;
 use HajjPlatform\Services\AdminAccommodationService;
+use HajjPlatform\Repositories\MediaRepository;
 
 $activeAdminPage = 'accommodation';
 
 $id = max(0, (int)($_GET['id'] ?? 0));
 $accommodationService = new AdminAccommodationService();
-$item = $id > 0 ? $accommodationService->getAccommodationById($id) : null;
+$accommodation = $id > 0 ? $accommodationService->getAccommodationById($id) : null;
+$item = $accommodation; // backward compatibility
 
-$siteTitle = $item 
-    ? ($isRtl ? 'تفاصيل السكن: ' . e($item['accommodation_name']) . ' | لوحة تحكم حجك' : 'Accommodation Details: ' . e($item['accommodation_name']) . ' | Hajjk Admin')
+// Resolve media assets attached to this accommodation
+$mediaRepo = new MediaRepository();
+$attachedMedia = $accommodation ? $mediaRepo->getEntityMedia('campaign_housing', (int)$accommodation['id']) : [];
+
+$accomName = $accommodation ? (!empty($accommodation['accommodation_name']) ? $accommodation['accommodation_name'] : ($isRtl ? 'سكن غير مسمى' : 'Unnamed Accommodation')) : null;
+
+$siteTitle = $accommodation 
+    ? ($isRtl ? 'تفاصيل السكن: ' . e($accomName) . ' | لوحة تحكم حجك' : 'Accommodation Details: ' . e($accomName) . ' | Hajjk Admin')
     : ($isRtl ? 'السجل غير موجود | لوحة تحكم حجك' : 'Record Not Found | Hajjk Admin');
 
 // Localized accommodation type mapping
@@ -41,6 +49,9 @@ $verificationLabels = [
 ];
 
 require_once dirname(__DIR__) . '/includes/layout-start.php';
+
+// Guarantee view variables remain intact after layout inclusion
+$item = $accommodation;
 ?>
 
 <div class="admin-content-container">
@@ -52,7 +63,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <span class="admin-breadcrumb-sep">/</span>
                 <a href="<?= base_url('website/admin/accommodation/index.php') ?>"><?= $isRtl ? 'السكن والإقامة' : 'Accommodation' ?></a>
                 <span class="admin-breadcrumb-sep">/</span>
-                <span class="admin-breadcrumb-current"><?= $item ? e($item['accommodation_name']) : ($isRtl ? 'السجل غير موجود' : 'Not Found') ?></span>
+                <span class="admin-breadcrumb-current"><?= $accommodation ? e($accomName) : ($isRtl ? 'السجل غير موجود' : 'Not Found') ?></span>
             </nav>
 
             <div class="admin-page-title-row">
@@ -60,7 +71,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     <?= icon('building', 'icon-sm') ?>
                 </div>
                 <h1 class="admin-page-title">
-                    <?= $item ? e($item['accommodation_name']) : ($isRtl ? 'سجل السكن غير موجود' : 'Record Not Found') ?>
+                    <?= $accommodation ? e($accomName) : ($isRtl ? 'سجل السكن غير موجود' : 'Record Not Found') ?>
                 </h1>
             </div>
             <p class="admin-page-desc">
@@ -76,7 +87,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
         </div>
     </header>
 
-    <?php if (!$item): ?>
+    <?php if (!$accommodation): ?>
         <section class="admin-card">
             <div class="admin-empty-state" style="padding: 3rem 1.5rem;">
                 <div class="empty-icon-wrap">
@@ -95,14 +106,14 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
     <?php else: ?>
         <?php
             $na = $isRtl ? 'غير متوفر' : 'Not available';
-            $campName = $isRtl ? ($item['campaign_name_ar'] ?: $item['campaign_name_en']) : ($item['campaign_name_en'] ?: $item['campaign_name_ar']);
-            $compName = $isRtl ? ($item['company_name_ar'] ?: $item['company_name_en']) : ($item['company_name_en'] ?: $item['company_name_ar']);
-            $locName = $isRtl ? ($item['location_name_ar'] ?: $item['location_name_en']) : ($item['location_name_en'] ?: $item['location_name_ar']);
+            $campName = $isRtl ? (($accommodation['campaign_name_ar'] ?? null) ?: ($accommodation['campaign_name_en'] ?? null)) : (($accommodation['campaign_name_en'] ?? null) ?: ($accommodation['campaign_name_ar'] ?? null));
+            $compName = $isRtl ? (($accommodation['company_name_ar'] ?? null) ?: ($accommodation['company_name_en'] ?? null)) : (($accommodation['company_name_en'] ?? null) ?: ($accommodation['company_name_ar'] ?? null));
+            $locName = $isRtl ? (($accommodation['location_name_ar'] ?? null) ?: ($accommodation['location_name_en'] ?? null)) : (($accommodation['location_name_en'] ?? null) ?: ($accommodation['location_name_ar'] ?? null));
             
-            $typeKey = $item['accommodation_type'] ?? 'other';
+            $typeKey = $accommodation['accommodation_type'] ?? 'other';
             $typeTitle = $typeLabels[$typeKey][$isRtl ? 'ar' : 'en'] ?? $typeKey;
             
-            $verifKey = $item['verification_status'] ?? 'unverified';
+            $verifKey = $accommodation['verification_status'] ?? 'unverified';
             $verifMeta = $verificationLabels[$verifKey] ?? [
                 'ar' => $verifKey, 
                 'en' => ucfirst(str_replace('_', ' ', $verifKey)), 
@@ -134,25 +145,25 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <dd style="margin: 0; color: var(--admin-text-main);"><?= e($locName ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'العنوان' : 'Address' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['address'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($accommodation['address'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'المسافة' : 'Distance' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['distance_from_relevant_site'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($accommodation['distance_from_relevant_site'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'نوع الغرفة' : 'Room Type' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['room_type'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($accommodation['room_type'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'سعة الغرفة' : 'Capacity' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= !empty($item['room_capacity']) ? number_format((int)$item['room_capacity']) . ($isRtl ? ' أسرة' : ' beds') : $na ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= !empty($accommodation['room_capacity']) ? number_format((int)$accommodation['room_capacity']) . ($isRtl ? ' أسرة' : ' beds') : $na ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'دورات المياه' : 'Bathrooms' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= !empty($item['bathroom_count']) ? number_format((int)$item['bathroom_count']) . ($item['bathroom_type'] ? ' (' . e($item['bathroom_type']) . ')' : '') : (!empty($item['bathroom_type']) ? e($item['bathroom_type']) : $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= !empty($accommodation['bathroom_count']) ? number_format((int)$accommodation['bathroom_count']) . (!empty($accommodation['bathroom_type']) ? ' (' . e($accommodation['bathroom_type']) . ')' : '') : (!empty($accommodation['bathroom_type']) ? e($accommodation['bathroom_type']) : $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'التكييف' : 'A/C' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['air_conditioning'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($accommodation['air_conditioning'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'إمكانية الوصول' : 'Accessibility' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['accessibility_features'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($accommodation['accessibility_features'] ?? '') ?: $na) ?></dd>
                     </dl>
                 </div>
             </section>
@@ -176,32 +187,68 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <dd style="margin: 0; color: var(--admin-text-main);"><?= e($compName ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'رقم التصريح' : 'Permit #' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main); font-family: monospace;"><?= e($item['campaign_permit_number'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main); font-family: monospace;"><?= e(($accommodation['campaign_permit_number'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'تاريخ التوثيق' : 'Verified At' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= !empty($item['verified_at']) ? date('Y-m-d H:i', strtotime((string)$item['verified_at'])) : $na ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= !empty($accommodation['verified_at']) ? date('Y-m-d H:i', strtotime((string)$accommodation['verified_at'])) : $na ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'ملاحظات التحقق' : 'Review Notes' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['verification_notes'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($accommodation['verification_notes'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'تاريخ الإضافة' : 'Created At' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-muted);"><?= !empty($item['created_at']) ? date('Y-m-d H:i', strtotime((string)$item['created_at'])) : $na ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-muted);"><?= !empty($accommodation['created_at']) ? date('Y-m-d H:i', strtotime((string)$accommodation['created_at'])) : $na ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'آخر تحديث' : 'Updated At' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-muted);"><?= !empty($item['updated_at']) ? date('Y-m-d H:i', strtotime((string)$item['updated_at'])) : $na ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-muted);"><?= !empty($accommodation['updated_at']) ? date('Y-m-d H:i', strtotime((string)$accommodation['updated_at'])) : $na ?></dd>
                     </dl>
 
-                    <?php if (!empty($item['notes_ar']) || !empty($item['notes_en'])): ?>
+                    <?php if (!empty($accommodation['notes_ar']) || !empty($accommodation['notes_en'])): ?>
                         <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--admin-border-subtle);">
                             <span style="font-weight: 600; font-size: 0.85rem; color: var(--admin-text-muted); display: block; margin-bottom: 0.35rem;"><?= $isRtl ? 'ملاحظات تشغيلية:' : 'Operational Notes:' ?></span>
                             <p style="margin: 0; font-size: 0.88rem; color: var(--admin-text-main); line-height: 1.5;">
-                                <?= e($isRtl ? ($item['notes_ar'] ?: $item['notes_en']) : ($item['notes_en'] ?: $item['notes_ar'])) ?>
+                                <?= e($isRtl ? (($accommodation['notes_ar'] ?? '') ?: ($accommodation['notes_en'] ?? '')) : (($accommodation['notes_en'] ?? '') ?: ($accommodation['notes_ar'] ?? ''))) ?>
                             </p>
                         </div>
                     <?php endif; ?>
                 </div>
             </section>
         </div>
+
+        <!-- Attached Media Section -->
+        <?php if (!empty($attachedMedia)): ?>
+            <section class="admin-card" style="margin-bottom: 1.5rem;">
+                <div class="admin-card-header">
+                    <div class="card-title-wrap">
+                        <div class="card-title-icon">
+                            <?= icon('camera', 'icon-sm') ?>
+                        </div>
+                        <h2 class="card-heading"><?= $isRtl ? 'الوسائط والصور المرفقة بالسكن' : 'Attached Accommodation Media & Photos' ?></h2>
+                    </div>
+                    <span class="status-pill status-published"><?= count($attachedMedia) ?> <?= $isRtl ? 'صور' : 'photos' ?></span>
+                </div>
+                <div class="admin-card-body">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem;">
+                        <?php foreach ($attachedMedia as $mediaItem): ?>
+                            <div style="border: 1px solid var(--admin-border-subtle); border-radius: 8px; overflow: hidden; background: var(--admin-card-bg);">
+                                <a href="<?= base_url($mediaItem['file_path']) ?>" target="_blank" rel="noopener noreferrer" style="display: block; aspect-ratio: 4/3; overflow: hidden; background: #0f172a;">
+                                    <img src="<?= base_url($mediaItem['file_path']) ?>" alt="<?= e($isRtl ? (($mediaItem['alt_ar'] ?? '') ?: ($mediaItem['alt_en'] ?? '')) : (($mediaItem['alt_en'] ?? '') ?: ($mediaItem['alt_ar'] ?? ''))) ?>" style="width: 100%; height: 100%; object-fit: cover; display: block;" loading="lazy">
+                                </a>
+                                <div style="padding: 0.65rem 0.75rem; font-size: 0.82rem;">
+                                    <div style="font-weight: 600; color: var(--admin-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        <?= e($isRtl ? (($mediaItem['alt_ar'] ?? '') ?: ($mediaItem['alt_en'] ?? '') ?: $mediaItem['original_name']) : (($mediaItem['alt_en'] ?? '') ?: ($mediaItem['alt_ar'] ?? '') ?: $mediaItem['original_name'])) ?>
+                                    </div>
+                                    <div style="color: var(--admin-text-muted); font-size: 0.75rem; margin-top: 0.25rem;">
+                                        <?= !empty($mediaItem['width']) ? "{$mediaItem['width']}×{$mediaItem['height']}" : '' ?>
+                                        <?= !empty($mediaItem['file_size']) ? ' • ' . round($mediaItem['file_size'] / 1024) . ' KB' : '' ?>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </section>
+        <?php endif; ?>
+
     <?php endif; ?>
 </div>
 

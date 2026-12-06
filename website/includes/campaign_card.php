@@ -11,25 +11,69 @@ require_once __DIR__ . '/trust_badge.php';
  * @param array $camp Normalized campaign DTO
  * @param string $locale 'ar' | 'en'
  */
-function renderCampaignCard(array $camp, string $locale = 'ar'): string
+function renderCampaignCard(array $camp, string $locale = 'ar', ?bool $isFavorited = null): string
 {
     $id = (int)($camp['id'] ?? 0);
     $name = e($camp['name'] ?? '');
     $company = e($camp['company_name'] ?? '');
     $category = !empty($camp['category_name']) ? e($camp['category_name']) : e(__('common.not_available'));
     
-    // city / region
-    $locationParts = array_filter([$camp['region'] ?? null, $camp['city'] ?? null]);
+    // city / region / departure city
+    $departureCity = $camp['departure_city'] ?? null;
+    $city = $camp['city'] ?? $departureCity;
+    $locationParts = array_filter([$camp['region'] ?? null, $city]);
     $location = !empty($locationParts) ? e(implode(' — ', $locationParts)) : null;
 
     $season = e((string)($camp['season_year'] ?? ''));
     $detailUrl = base_url('website/campaigns/details.php?id=' . $id);
 
-    // Featured image if available
+    // Favorite state resolution
+    if ($isFavorited === null) {
+        $isFavorited = !empty($camp['is_favorite']);
+    }
+
+    $favLabel = $isFavorited 
+        ? ($locale === 'ar' ? 'إزالة من المفضلة' : 'Remove from favorites')
+        : ($locale === 'ar' ? 'إضافة إلى المفضلة' : 'Add to favorites');
+    $favClass = $isFavorited ? 'is-favorited' : '';
+    $favIcon = icon('heart', 'icon-xs');
+    $csrf = function_exists('csrf_token') ? csrf_token() : '';
+
+    $favBtnHtml = <<<HTML
+<button type="button" 
+        class="card-favorite-btn {$favClass}" 
+        data-campaign-id="{$id}"
+        data-csrf="{$csrf}"
+        aria-label="{$favLabel}" 
+        title="{$favLabel}">
+    {$favIcon}
+</button>
+HTML;
+
+    // Featured / Cover image resolution
+    $coverUrl = null;
+    $coverAlt = $name;
+    if (!empty($camp['cover_image']['card_url'])) {
+        $coverUrl = $camp['cover_image']['card_url'];
+        $coverAlt = !empty($camp['cover_image']['alt_ar']) && $locale === 'ar' ? $camp['cover_image']['alt_ar'] : ($camp['cover_image']['alt_en'] ?? $name);
+    } elseif (!empty($camp['cover_image']['thumbnail_url'])) {
+        $coverUrl = $camp['cover_image']['thumbnail_url'];
+    } elseif (!empty($camp['cover_image']['url'])) {
+        $coverUrl = $camp['cover_image']['url'];
+    } elseif (!empty($camp['cover_image']['original_url'])) {
+        $coverUrl = $camp['cover_image']['original_url'];
+    } elseif (!empty($camp['featured_image_url'])) {
+        $coverUrl = str_starts_with($camp['featured_image_url'], 'http') ? $camp['featured_image_url'] : asset_url($camp['featured_image_url']);
+    }
+
     $imageHtml = '';
-    if (!empty($camp['featured_image_url'])) {
-        $imgUrl = e($camp['featured_image_url']);
-        $imageHtml = "<div class=\"campaign-card-media\" style=\"max-height: 180px; overflow: hidden; border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg);\"><img src=\"{$imgUrl}\" alt=\"{$name}\" style=\"width: 100%; height: 180px; object-fit: cover; display: block;\" loading=\"lazy\"></div>";
+    if ($coverUrl) {
+        $imgUrl = e($coverUrl);
+        $escapedAlt = e($coverAlt);
+        $imageHtml = "<div class=\"campaign-card-media\"><img src=\"{$imgUrl}\" alt=\"{$escapedAlt}\" loading=\"lazy\">{$favBtnHtml}</div>";
+    } else {
+        $placeholderIcon = icon('image', 'icon-md');
+        $imageHtml = "<div class=\"campaign-card-media-placeholder\">{$placeholderIcon}{$favBtnHtml}</div>";
     }
 
     $priceHtml = '';
@@ -38,7 +82,10 @@ function renderCampaignCard(array $camp, string $locale = 'ar'): string
         $currencyCode = $camp['price']['currency'] ?? 'SAR';
         $curr = ($currencyCode === 'SAR') ? e(__('common.sar')) : e($currencyCode);
         $priceTrust = renderTrustBadge($camp['price']['status'] ?? 'unverified', null, true);
-        $priceHtml = "<div class=\"camp-card-price\"><span class=\"price-val\">{$formattedPrice}</span> <span class=\"price-unit\">{$curr}</span></div><div class=\"camp-price-badge\">{$priceTrust}</div>";
+        $histPriceNote = !empty($camp['is_historical'])
+            ? '<div style="font-size: 0.7rem; color: #b45309; font-weight: 700; margin-top: 2px;">' . e(__('historical.price_historical_label')) . '</div>'
+            : '';
+        $priceHtml = "<div class=\"camp-card-price\"><span class=\"price-val\">{$formattedPrice}</span> <span class=\"price-unit\">{$curr}</span></div>{$histPriceNote}<div class=\"camp-price-badge\">{$priceTrust}</div>";
     } else {
         $notAvail = e(__('common.not_available'));
         $priceHtml = "<div class=\"camp-card-price\"><span class=\"price-val-muted\">{$notAvail}</span></div>";
@@ -48,12 +95,20 @@ function renderCampaignCard(array $camp, string $locale = 'ar'): string
 
     $permitChip = '';
     if (!empty($camp['permit_number_status'])) {
-        $permitBadge = renderTrustBadge($camp['permit_number_status'], null, true);
+        $permitBadge = !empty($camp['is_historical'])
+            ? '<span class="badge" style="background: rgba(180,83,9,0.12); color: #92400e; font-size: 0.7rem; padding: 0.1rem 0.35rem;">' . e(__('historical.permit_past_badge')) . '</span>'
+            : renderTrustBadge($camp['permit_number_status'], null, true);
         $permitChip = "<span class=\"meta-pill\" title=\"" . e(__('details.permit')) . "\">" . icon('shield-check', 'meta-icon') . " " . e(__('details.permit')) . ": {$permitBadge}</span>";
     }
 
     $locChip = $location ? "<span class=\"meta-pill\">" . icon('map-pin', 'meta-icon') . " {$location}</span>" : '';
     $seasonChip = $season ? "<span class=\"meta-pill\">" . icon('calendar', 'meta-icon') . " " . e(__('season.badge', ['year' => $season])) . "</span>" : '';
+
+    $historicalBadge = '';
+    if (!empty($camp['is_historical'])) {
+        $histText = e(__('historical.previous_season_card_badge'));
+        $historicalBadge = "<span class=\"badge badge-historical\" style=\"background: rgba(180, 83, 9, 0.12); color: #b45309; border: 1px solid rgba(180, 83, 9, 0.3); font-size: 0.72rem; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;\">" . icon('clock', 'icon-xs') . " {$histText}</span>";
+    }
 
     $compareLabel = e(__('catalog.add_to_compare'));
     $detailsLabel = e(__('catalog.view_details'));
@@ -64,7 +119,10 @@ function renderCampaignCard(array $camp, string $locale = 'ar'): string
     {$imageHtml}
     <div class="campaign-card-header">
         <div class="campaign-header-top">
-            <span class="badge badge-gold">{$category}</span>
+            <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                <span class="badge badge-gold">{$category}</span>
+                {$historicalBadge}
+            </div>
             <div class="campaign-trust-badge">{$summaryBadge}</div>
         </div>
         <h3 class="campaign-card-title">
@@ -89,7 +147,8 @@ function renderCampaignCard(array $camp, string $locale = 'ar'): string
             <input type="checkbox" 
                    id="compare-chk-{$id}" 
                    class="compare-checkbox" 
-                   onchange="handleCompareToggle({$id}, '{$escapedName}')"
+                   value="{$id}"
+                   data-campaign-id="{$id}"
                    aria-label="{$compareLabel}">
             <span>{$compareLabel}</span>
         </label>

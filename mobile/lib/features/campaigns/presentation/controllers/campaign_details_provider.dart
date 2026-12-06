@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../favorites/data/favorites_repository.dart';
+import '../../../favorites/presentation/controllers/favorites_provider.dart';
 import '../../data/campaign_repository.dart';
 import '../../data/models/campaign_details_model.dart';
 import '../../data/models/campaign_model.dart';
@@ -20,6 +21,7 @@ class CampaignDetailsProvider extends ChangeNotifier {
   String? _errorTranslationKey;
   bool _isFavorited = false;
   bool _isCompared = false;
+  FavoritesProvider? _favoritesProvider;
 
   CampaignDetailsProvider({
     required CampaignRepository campaignRepository,
@@ -29,6 +31,10 @@ class CampaignDetailsProvider extends ChangeNotifier {
   })  : _campaignRepository = campaignRepository,
         _placeholderCampaign = initialPlaceholder;
 
+  void attachFavoritesProvider(FavoritesProvider provider) {
+    _favoritesProvider = provider;
+  }
+
   CampaignDetailsModel? get details => _details;
   CampaignModel? get placeholderCampaign => _placeholderCampaign;
   bool get isLoading => _isLoading;
@@ -36,7 +42,7 @@ class CampaignDetailsProvider extends ChangeNotifier {
   bool get isNotFound => _isNotFound;
   String? get errorTranslationKey => _errorTranslationKey;
   bool get hasError => _errorTranslationKey != null;
-  bool get isFavorited => _isFavorited;
+  bool get isFavorited => _favoritesProvider?.isFavorited(campaignId) ?? _isFavorited;
   bool get isCompared => _isCompared;
 
   /// Load canonical details from Backend
@@ -116,6 +122,16 @@ class CampaignDetailsProvider extends ChangeNotifier {
     required FavoritesRepository favoritesRepo,
   }) async {
     if (!isAuthenticated) return false;
+
+    if (_favoritesProvider != null) {
+      final success = await _favoritesProvider!.toggleFavorite(
+        campaignId: campaignId,
+        campaignSummary: _details?.toCampaignModel() ?? _placeholderCampaign,
+      );
+      _isFavorited = _favoritesProvider!.isFavorited(campaignId);
+      notifyListeners();
+      return success;
+    }
 
     final nextFav = !_isFavorited;
     _isFavorited = nextFav;

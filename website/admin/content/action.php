@@ -16,10 +16,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
 }
 
 $returnUrl = (string)($_POST['return_url'] ?? 'website/admin/content/index.php');
+$isAjax = !empty($_POST['ajax']) || (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest');
 
 // Strictly verify CSRF token
 $csrfToken = $_POST['_csrf_token'] ?? '';
 if (!verify_csrf($csrfToken)) {
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(403);
+        echo json_encode([
+            'success' => false,
+            'message' => 'انتهت صلاحية الجلسة أو رمز الأمان غير صحيح. يرجى إعادة المحاولة.',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     Session::set('content_flash', [
         'type' => 'error',
         'message_ar' => 'انتهت صلاحية الجلسة أو رمز الأمان غير صحيح. يرجى إعادة المحاولة.',
@@ -42,6 +52,22 @@ switch ($action) {
             'type' => $result['success'] ? 'success' : 'error',
             'message_ar' => $result['success'] ? 'تم حفظ وتحديث إعدادات الهوية البصرية وموسم الحج بنجاح.' : $result['message'],
             'message_en' => $result['success'] ? 'Global branding and Hajj season settings updated successfully.' : $result['message'],
+        ]);
+        break;
+
+    case 'delete_branding_asset':
+        $assetKey = trim((string)($_POST['asset_key'] ?? ''));
+        $result = $contentService->removeBrandingAsset($assetKey, $adminUserId, $ipAddress, $userAgent);
+        if ($isAjax) {
+            header('Content-Type: application/json; charset=utf-8');
+            http_response_code($result['success'] ? 200 : 422);
+            echo json_encode($result, JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        Session::set('content_flash', [
+            'type' => $result['success'] ? 'success' : 'error',
+            'message_ar' => $result['success'] ? 'تم حذف أصل الهوية بنجاح.' : $result['message'],
+            'message_en' => $result['success'] ? 'Branding asset removed successfully.' : $result['message'],
         ]);
         break;
 

@@ -114,11 +114,12 @@ class AdminAccommodationRepository extends BaseRepository
     {
         try {
             $stmt = $this->db->query("
-                SELECT id, campaign_name_ar, campaign_name_en 
-                FROM campaigns 
-                ORDER BY campaign_name_ar ASC
+                SELECT c.id, c.campaign_name_ar, c.campaign_name_en, c.company_id, co.name_ar AS company_name
+                FROM campaigns c
+                LEFT JOIN companies co ON c.company_id = co.id
+                ORDER BY c.campaign_name_ar ASC
             ");
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable $e) {
             error_log('AdminAccommodationRepository::getCampaignsList error: ' . $e->getMessage());
             return [];
@@ -199,7 +200,7 @@ class AdminAccommodationRepository extends BaseRepository
                 FROM campaign_housing ch
                 JOIN campaigns c ON ch.campaign_id = c.id
                 LEFT JOIN companies co ON c.company_id = co.id
-                JOIN housing_locations hl ON ch.housing_location_id = hl.id
+                LEFT JOIN housing_locations hl ON ch.housing_location_id = hl.id
                 LEFT JOIN verification_records vr ON (
                     vr.entity_type IN ('campaign_housing', 'housing') 
                     AND vr.entity_id = ch.id 
@@ -260,7 +261,7 @@ class AdminAccommodationRepository extends BaseRepository
                 FROM campaign_housing ch
                 JOIN campaigns c ON ch.campaign_id = c.id
                 LEFT JOIN companies co ON c.company_id = co.id
-                JOIN housing_locations hl ON ch.housing_location_id = hl.id
+                LEFT JOIN housing_locations hl ON ch.housing_location_id = hl.id
                 LEFT JOIN verification_records vr ON (
                     vr.entity_type IN ('campaign_housing', 'housing') 
                     AND vr.entity_id = ch.id 
@@ -327,7 +328,7 @@ class AdminAccommodationRepository extends BaseRepository
                 FROM campaign_housing ch
                 JOIN campaigns c ON ch.campaign_id = c.id
                 LEFT JOIN companies co ON c.company_id = co.id
-                JOIN housing_locations hl ON ch.housing_location_id = hl.id
+                LEFT JOIN housing_locations hl ON ch.housing_location_id = hl.id
                 LEFT JOIN verification_records vr ON (
                     vr.entity_type IN ('campaign_housing', 'housing') 
                     AND vr.entity_id = ch.id 
@@ -343,6 +344,143 @@ class AdminAccommodationRepository extends BaseRepository
         } catch (Throwable $e) {
             error_log('AdminAccommodationRepository::findById error: ' . $e->getMessage());
             return null;
+        }
+    }
+
+    /**
+     * Create a new campaign housing record directly by an Administrator.
+     *
+     * @param array<string, mixed> $data
+     * @param int $adminUserId
+     * @param string|null $ipAddress
+     * @param string|null $userAgent
+     * @return array{success: bool, message?: string, id?: int, campaign_id?: int}
+     */
+    public function createAccommodation(
+        array $data,
+        int $adminUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): array {
+        $campaignId = (int)($data['campaign_id'] ?? 0);
+        if ($campaignId <= 0) {
+            return ['success' => false, 'message' => 'يجب تحديد الحملة التابع لها السكن.'];
+        }
+
+        // Verify campaign exists
+        $campStmt = $this->db->prepare("SELECT id, company_id, campaign_name_ar FROM campaigns WHERE id = :id LIMIT 1");
+        $campStmt->execute([':id' => $campaignId]);
+        $campaign = $campStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$campaign) {
+            return ['success' => false, 'message' => 'الحملة المحددة غير موجودة في النظام.'];
+        }
+
+        // Verify housing_location_id exists
+        $locId = (int)($data['housing_location_id'] ?? 0);
+        if ($locId <= 0) {
+            return ['success' => false, 'message' => 'يجب اختيار موقع السكن.'];
+        }
+        $locStmt = $this->db->prepare("SELECT id, name_ar FROM housing_locations WHERE id = :id LIMIT 1");
+        $locStmt->execute([':id' => $locId]);
+        $location = $locStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$location) {
+            return ['success' => false, 'message' => 'موقع السكن المحدد غير صالح.'];
+        }
+
+        $name = trim((string)($data['accommodation_name'] ?? ''));
+        if ($name === '') {
+            return ['success' => false, 'message' => 'اسم الفندق أو المخيم أو المرفق السكني مطلوب.'];
+        }
+        if (mb_strlen($name) > 200) {
+            return ['success' => false, 'message' => 'اسم السكن يجب ألا يتجاوز 200 حرف.'];
+        }
+
+        $rawType = trim((string)($data['accommodation_type'] ?? 'hotel'));
+        $validTypes = ['hotel', 'building', 'tent_camp', 'hospitality_tower', 'other'];
+        if ($rawType === 'camp') {
+            $rawType = 'tent_camp';
+        }
+        $type = in_array($rawType, $validTypes, true) ? $rawType : 'hotel';
+
+        $address = !empty($data['address']) ? trim((string)$data['address']) : null;
+        $roomType = !empty($data['room_type']) ? trim((string)$data['room_type']) : null;
+        $roomCapacity = !empty($data['room_capacity']) ? (int)$data['room_capacity'] : null;
+        $bathroomType = !empty($data['bathroom_type']) ? trim((string)$data['bathroom_type']) : null;
+        $bathroomCount = !empty($data['bathroom_count']) ? (int)$data['bathroom_count'] : null;
+        $airConditioning = !empty($data['air_conditioning']) ? trim((string)$data['air_conditioning']) : null;
+        $accessibilityFeatures = !empty($data['accessibility_features']) ? trim((string)$data['accessibility_features']) : null;
+        $distance = !empty($data['distance_from_relevant_site']) ? trim((string)$data['distance_from_relevant_site']) : null;
+        $notesAr = !empty($data['notes_ar']) ? trim((string)$data['notes_ar']) : null;
+        $notesEn = !empty($data['notes_en']) ? trim((string)$data['notes_en']) : null;
+
+        try {
+            $this->beginTransaction();
+
+            $sql = "
+                INSERT INTO campaign_housing (
+                    campaign_id, housing_location_id, accommodation_name, accommodation_type,
+                    address, room_type, room_capacity, bathroom_type, bathroom_count,
+                    air_conditioning, accessibility_features, distance_from_relevant_site,
+                    notes_ar, notes_en, created_at, updated_at
+                ) VALUES (
+                    :camp_id, :loc_id, :name, :type,
+                    :addr, :room_type, :room_cap, :bath_type, :bath_count,
+                    :ac, :access, :distance,
+                    :notes_ar, :notes_en, NOW(), NOW()
+                )
+            ";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':camp_id'   => $campaignId,
+                ':loc_id'    => $locId,
+                ':name'      => $name,
+                ':type'      => $type,
+                ':addr'      => $address,
+                ':room_type' => $roomType,
+                ':room_cap'  => $roomCapacity,
+                ':bath_type' => $bathroomType,
+                ':bath_count'=> $bathroomCount,
+                ':ac'        => $airConditioning,
+                ':access'    => $accessibilityFeatures,
+                ':distance'  => $distance,
+                ':notes_ar'  => $notesAr,
+                ':notes_en'  => $notesEn,
+            ]);
+            $housingId = (int)$this->db->lastInsertId();
+
+            // Audit log
+            $auditStmt = $this->db->prepare("
+                INSERT INTO audit_logs (
+                    actor_user_id, action, entity_type, entity_id, old_values, new_values, ip_address, user_agent, created_at
+                ) VALUES (
+                    :uid, 'admin_create_housing', 'campaign_housing', :eid, NULL, :nval, :ip, :ua, NOW()
+                )
+            ");
+            $auditStmt->execute([
+                ':uid'  => $adminUserId,
+                ':eid'  => $housingId,
+                ':nval' => json_encode([
+                    'campaign_id'        => $campaignId,
+                    'housing_location_id'=> $locId,
+                    'accommodation_name' => $name,
+                    'accommodation_type' => $type,
+                ], JSON_UNESCAPED_UNICODE),
+                ':ip'   => $ipAddress,
+                ':ua'   => $userAgent,
+            ]);
+
+            $this->commit();
+
+            return [
+                'success'     => true,
+                'id'          => $housingId,
+                'campaign_id' => $campaignId,
+                'message'     => 'تمت إضافة سجل السكن بنجاح.',
+            ];
+        } catch (Throwable $e) {
+            $this->rollBack();
+            error_log('AdminAccommodationRepository::createAccommodation error: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'تعذر حفظ سجل السكن: ' . $e->getMessage()];
         }
     }
 }

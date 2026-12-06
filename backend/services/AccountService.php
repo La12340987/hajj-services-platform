@@ -32,9 +32,11 @@ class AccountService
             return ['success' => false, 'error' => __('auth.err_user_not_found') ?? 'المستخدم غير موجود'];
         }
 
-        $fullName = trim((string)($data['full_name'] ?? ''));
-        $email    = strtolower(trim((string)($data['email'] ?? '')));
-        $phone    = trim((string)($data['phone'] ?? ''));
+        $fullName    = trim((string)($data['full_name'] ?? ''));
+        $email       = strtolower(trim((string)($data['email'] ?? '')));
+        $phone       = trim((string)($data['phone'] ?? ''));
+        $nationality = array_key_exists('nationality', $data) ? trim((string)$data['nationality']) : ($currentUser['nationality'] ?? null);
+        $nationalId  = array_key_exists('national_id', $data) ? trim((string)$data['national_id']) : ($currentUser['national_id'] ?? null);
 
         $errors = [];
 
@@ -63,6 +65,22 @@ class AccountService
             $errors['phone'] = __('auth.err_phone_taken') ?? 'رقم الهاتف مستخدم بالفعل';
         }
 
+        // 4. Nationality validation (optional, max 80 chars)
+        if ($nationality !== null && $nationality !== '' && mb_strlen($nationality) > 80) {
+            $errors['nationality'] = 'يجب ألا تتجاوز الجنسية 80 حرفاً.';
+        }
+
+        // 5. National ID / Iqama validation (optional, between 5 and 50 characters, unique)
+        if ($nationalId !== null && $nationalId !== '') {
+            if (mb_strlen($nationalId) < 5 || mb_strlen($nationalId) > 50) {
+                $errors['national_id'] = 'رقم الهوية أو الإقامة يجب أن يكون بين 5 و 50 حرفاً.';
+            } elseif ($this->userRepo->nationalIdExists($nationalId, $userId)) {
+                $errors['national_id'] = 'رقم الهوية أو الإقامة مسجل بالفعل لمستخدم آخر.';
+            }
+        } else {
+            $nationalId = null;
+        }
+
         if (!empty($errors)) {
             return ['success' => false, 'errors' => $errors];
         }
@@ -71,7 +89,9 @@ class AccountService
         $hasChanges = (
             $currentUser['full_name'] !== $fullName ||
             strtolower((string)$currentUser['email']) !== $email ||
-            $currentUser['phone'] !== $phone
+            $currentUser['phone'] !== $phone ||
+            (string)($currentUser['nationality'] ?? '') !== (string)($nationality ?? '') ||
+            (string)($currentUser['national_id'] ?? '') !== (string)($nationalId ?? '')
         );
 
         if (!$hasChanges) {
@@ -79,18 +99,29 @@ class AccountService
         }
 
         $oldValues = [
-            'full_name' => $currentUser['full_name'],
-            'email'     => $currentUser['email'],
-            'phone'     => $currentUser['phone'],
+            'full_name'   => $currentUser['full_name'],
+            'email'       => $currentUser['email'],
+            'phone'       => $currentUser['phone'],
+            'nationality' => $currentUser['nationality'] ?? null,
+            'national_id' => $currentUser['national_id'] ?? null,
         ];
 
         $newValues = [
-            'full_name' => $fullName,
-            'email'     => $email,
-            'phone'     => $phone,
+            'full_name'   => $fullName,
+            'email'       => $email,
+            'phone'       => $phone,
+            'nationality' => $nationality !== '' ? $nationality : null,
+            'national_id' => $nationalId,
         ];
 
-        $updated = $this->userRepo->updateProfile($userId, $fullName, $email, $phone);
+        $updated = $this->userRepo->updateProfile(
+            $userId,
+            $fullName,
+            $email,
+            $phone,
+            $nationality !== '' ? $nationality : null,
+            $nationalId
+        );
         if (!$updated) {
             return ['success' => false, 'error' => 'حدث خطأ أثناء حفظ المعلومات الشخصية.'];
         }
@@ -146,9 +177,10 @@ class AccountService
             return ['success' => false, 'error' => 'نوع محتوى الصورة غير آمن أو غير مدعوم.'];
         }
 
-        // 4. Safe target directory
-        $projectRoot = dirname(__DIR__, 2);
-        $uploadDir = $projectRoot . '/website/uploads/profiles';
+        // 4. Safe target directory (works both in XAMPP website/ and Hostinger public_html/)
+        $uploadDir = function_exists('web_root_path')
+            ? web_root_path('uploads/profiles')
+            : (dirname(__DIR__, 2) . '/website/uploads/profiles');
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
         }
@@ -176,7 +208,14 @@ class AccountService
 
         // Delete previous avatar file if exists in the same upload folder
         if ($oldAvatar && !str_starts_with($oldAvatar, 'http')) {
-            $oldPath = $projectRoot . '/' . ltrim($oldAvatar, '/');
+            $oldRel = ltrim($oldAvatar, '/');
+            $webRel = str_starts_with($oldRel, 'website/') ? substr($oldRel, 8) : $oldRel;
+            $oldPath = function_exists('web_root_path')
+                ? web_root_path($webRel)
+                : (dirname(__DIR__, 2) . '/' . $oldRel);
+            if (!is_file($oldPath)) {
+                $oldPath = dirname(__DIR__, 2) . '/' . $oldRel;
+            }
             if (file_exists($oldPath) && is_file($oldPath)) {
                 @unlink($oldPath);
             }

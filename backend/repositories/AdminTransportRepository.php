@@ -123,11 +123,12 @@ class AdminTransportRepository extends BaseRepository
     {
         try {
             $stmt = $this->db->query("
-                SELECT id, campaign_name_ar, campaign_name_en 
-                FROM campaigns 
-                ORDER BY campaign_name_ar ASC
+                SELECT c.id, c.campaign_name_ar, c.campaign_name_en, c.company_id, co.name_ar AS company_name
+                FROM campaigns c
+                LEFT JOIN companies co ON c.company_id = co.id
+                ORDER BY c.campaign_name_ar ASC
             ");
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable $e) {
             error_log('AdminTransportRepository::getCampaignsList error: ' . $e->getMessage());
             return [];
@@ -226,7 +227,7 @@ class AdminTransportRepository extends BaseRepository
                 FROM campaign_transportation ct
                 JOIN campaigns c ON ct.campaign_id = c.id
                 LEFT JOIN companies co ON c.company_id = co.id
-                JOIN transport_modes tm ON ct.transport_mode_id = tm.id
+                LEFT JOIN transport_modes tm ON ct.transport_mode_id = tm.id
                 LEFT JOIN verification_records vr ON (
                     vr.entity_type IN ('campaign_transportation', 'transportation', 'transport') 
                     AND vr.entity_id = ct.id 
@@ -284,7 +285,7 @@ class AdminTransportRepository extends BaseRepository
                 FROM campaign_transportation ct
                 JOIN campaigns c ON ct.campaign_id = c.id
                 LEFT JOIN companies co ON c.company_id = co.id
-                JOIN transport_modes tm ON ct.transport_mode_id = tm.id
+                LEFT JOIN transport_modes tm ON ct.transport_mode_id = tm.id
                 LEFT JOIN verification_records vr ON (
                     vr.entity_type IN ('campaign_transportation', 'transportation', 'transport') 
                     AND vr.entity_id = ct.id 
@@ -351,7 +352,7 @@ class AdminTransportRepository extends BaseRepository
                 FROM campaign_transportation ct
                 JOIN campaigns c ON ct.campaign_id = c.id
                 LEFT JOIN companies co ON c.company_id = co.id
-                JOIN transport_modes tm ON ct.transport_mode_id = tm.id
+                LEFT JOIN transport_modes tm ON ct.transport_mode_id = tm.id
                 LEFT JOIN verification_records vr ON (
                     vr.entity_type IN ('campaign_transportation', 'transportation', 'transport') 
                     AND vr.entity_id = ct.id 
@@ -367,6 +368,144 @@ class AdminTransportRepository extends BaseRepository
         } catch (Throwable $e) {
             error_log('AdminTransportRepository::findById error: ' . $e->getMessage());
             return null;
+        }
+    }
+
+    /**
+     * Create a new campaign transportation record directly by an Administrator.
+     *
+     * @param array<string, mixed> $data
+     * @param int $adminUserId
+     * @param string|null $ipAddress
+     * @param string|null $userAgent
+     * @return array{success: bool, message?: string, id?: int, campaign_id?: int}
+     */
+    public function createTransport(
+        array $data,
+        int $adminUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): array {
+        $campaignId = (int)($data['campaign_id'] ?? 0);
+        if ($campaignId <= 0) {
+            return ['success' => false, 'message' => 'يجب تحديد الحملة التابع لها مسار النقل.'];
+        }
+
+        // Verify campaign exists
+        $campStmt = $this->db->prepare("SELECT id, company_id, campaign_name_ar FROM campaigns WHERE id = :id LIMIT 1");
+        $campStmt->execute([':id' => $campaignId]);
+        $campaign = $campStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$campaign) {
+            return ['success' => false, 'message' => 'الحملة المحددة غير موجودة في النظام.'];
+        }
+
+        // Verify transport_mode_id exists
+        $modeId = (int)($data['transport_mode_id'] ?? 0);
+        if ($modeId <= 0) {
+            return ['success' => false, 'message' => 'يجب اختيار وسيلة النقل.'];
+        }
+        $modeStmt = $this->db->prepare("SELECT id, name_ar FROM transport_modes WHERE id = :id LIMIT 1");
+        $modeStmt->execute([':id' => $modeId]);
+        $mode = $modeStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$mode) {
+            return ['success' => false, 'message' => 'وسيلة النقل المحددة غير صالحة.'];
+        }
+
+        $rawRoute = trim((string)($data['route_type'] ?? 'city_to_makkah'));
+        $validRoutes = ['city_to_makkah', 'holy_sites_corridor', 'internal_shuttle', 'other'];
+        $routeType = in_array($rawRoute, $validRoutes, true) ? $rawRoute : 'city_to_makkah';
+
+        $origin = trim((string)($data['origin'] ?? ''));
+        if ($origin === '') {
+            return ['success' => false, 'message' => 'نقطة الانطلاق / التحرك مطلوبة.'];
+        }
+        if (mb_strlen($origin) > 150) {
+            return ['success' => false, 'message' => 'نقطة الانطلاق يجب ألا تتجاوز 150 حرفاً.'];
+        }
+
+        $destination = trim((string)($data['destination'] ?? ''));
+        if ($destination === '') {
+            return ['success' => false, 'message' => 'نقطة الوصول مطلوبة.'];
+        }
+        if (mb_strlen($destination) > 150) {
+            return ['success' => false, 'message' => 'نقطة الوصول يجب ألا تتجاوز 150 حرفاً.'];
+        }
+
+        $providerName = !empty($data['provider_name']) ? trim((string)$data['provider_name']) : null;
+        $vehicleType = !empty($data['vehicle_type']) ? trim((string)$data['vehicle_type']) : null;
+        $scheduleText = !empty($data['schedule_text']) ? trim((string)$data['schedule_text']) : null;
+        $departureTime = !empty($data['departure_time']) ? trim((string)$data['departure_time']) : null;
+        $arrivalTime = !empty($data['arrival_time']) ? trim((string)$data['arrival_time']) : null;
+        $routeNotes = !empty($data['route_notes']) ? trim((string)$data['route_notes']) : null;
+        $includedInPrice = isset($data['included_in_price']) && ((string)$data['included_in_price'] === '1' || $data['included_in_price'] === true) ? 1 : 0;
+        $extraCost = (isset($data['extra_cost']) && is_numeric($data['extra_cost']) && (float)$data['extra_cost'] >= 0) ? round((float)$data['extra_cost'], 2) : null;
+
+        try {
+            $this->beginTransaction();
+
+            $sql = "
+                INSERT INTO campaign_transportation (
+                    campaign_id, transport_mode_id, route_type, origin, destination,
+                    provider_name, vehicle_type, schedule_text, departure_time, arrival_time,
+                    route_notes, included_in_price, extra_cost, created_at, updated_at
+                ) VALUES (
+                    :camp_id, :mode_id, :route_type, :origin, :destination,
+                    :provider, :vehicle, :schedule, :dep_time, :arr_time,
+                    :notes, :included, :cost, NOW(), NOW()
+                )
+            ";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':camp_id'     => $campaignId,
+                ':mode_id'     => $modeId,
+                ':route_type'  => $routeType,
+                ':origin'      => $origin,
+                ':destination' => $destination,
+                ':provider'    => $providerName,
+                ':vehicle'     => $vehicleType,
+                ':schedule'    => $scheduleText,
+                ':dep_time'    => $departureTime,
+                ':arr_time'    => $arrivalTime,
+                ':notes'       => $routeNotes,
+                ':included'    => $includedInPrice,
+                ':cost'        => $extraCost,
+            ]);
+            $transportId = (int)$this->db->lastInsertId();
+
+            // Audit log
+            $auditStmt = $this->db->prepare("
+                INSERT INTO audit_logs (
+                    actor_user_id, action, entity_type, entity_id, old_values, new_values, ip_address, user_agent, created_at
+                ) VALUES (
+                    :uid, 'admin_create_transport', 'campaign_transportation', :eid, NULL, :nval, :ip, :ua, NOW()
+                )
+            ");
+            $auditStmt->execute([
+                ':uid'  => $adminUserId,
+                ':eid'  => $transportId,
+                ':nval' => json_encode([
+                    'campaign_id'       => $campaignId,
+                    'transport_mode_id' => $modeId,
+                    'route_type'        => $routeType,
+                    'origin'            => $origin,
+                    'destination'       => $destination,
+                ], JSON_UNESCAPED_UNICODE),
+                ':ip'   => $ipAddress,
+                ':ua'   => $userAgent,
+            ]);
+
+            $this->commit();
+
+            return [
+                'success'     => true,
+                'id'          => $transportId,
+                'campaign_id' => $campaignId,
+                'message'     => 'تمت إضافة سجل النقل بنجاح.',
+            ];
+        } catch (Throwable $e) {
+            $this->rollBack();
+            error_log('AdminTransportRepository::createTransport error: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'تعذر حفظ سجل النقل: ' . $e->getMessage()];
         }
     }
 }

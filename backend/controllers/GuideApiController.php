@@ -35,16 +35,35 @@ class GuideApiController
     {
         $category = $request->getQuery('category');
         $type = $request->getQuery('type');
+        $search = $request->getQuery('q') ?? $request->getQuery('search');
 
         $articles = $this->guideRepo->getPublishedArticles(
             $category ? (string)$category : null,
-            $type ? (string)$type : null
+            $type ? (string)$type : null,
+            $search ? (string)$search : null
         );
 
         return json_success([
             'count'    => count($articles),
             'articles' => $articles,
         ], 'Guide articles retrieved successfully');
+    }
+
+    /**
+     * GET /api/v1/guide/faqs
+     */
+    public function faqs(Request $request): Response
+    {
+        $section = $request->getQuery('section') ?? $request->getQuery('category');
+
+        $faqs = $this->guideRepo->getPublishedFaqs(
+            $section ? (string)$section : null
+        );
+
+        return json_success([
+            'count' => count($faqs),
+            'faqs'  => $faqs,
+        ], 'Guide FAQs retrieved successfully');
     }
 
     /**

@@ -38,6 +38,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Priority 1: User specified a safe redirect target
             if (!empty($redirectTarget) && !str_contains($redirectTarget, 'auth/')) {
+                if ($role === 'pilgrim' && (str_contains($redirectTarget, '/admin/') || str_contains($redirectTarget, '/representative/'))) {
+                    redirect(base_url('website/index.php'));
+                }
                 redirect($redirectTarget);
             }
 

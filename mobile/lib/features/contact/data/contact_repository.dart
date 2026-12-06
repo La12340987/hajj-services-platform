@@ -15,6 +15,7 @@ class ContactRepository {
     required String subject,
     required String message,
     String? phone,
+    String? messageType,
   }) async {
     try {
       final response = await _apiClient.post(
@@ -25,6 +26,7 @@ class ContactRepository {
           'subject': subject,
           'message': message,
           if (phone != null && phone.isNotEmpty) 'phone': phone,
+          if (messageType != null && messageType.isNotEmpty) 'message_type': messageType,
         },
       );
       return (response['data'] as Map<String, dynamic>?) ?? {};

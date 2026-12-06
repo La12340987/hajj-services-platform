@@ -552,7 +552,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <span style="font-size: 0.8rem; color: var(--admin-text-muted); display: block; margin-bottom: 4px;">
                             <?= $isRtl ? 'تصنيف الحملة' : 'Category' ?>
                         </span>
-                        <span><?= e($isRtl ? ($camp['category_name_ar'] ?? '—') : ($camp['category_name_en'] ?? $camp['category_name_ar'] ?? '—')) ?></span>
+                        <span><?= e($isRtl ? ($camp['category_name_ar'] ?: ($camp['category_name_en'] ?? '—')) : ($camp['category_name_en'] ?: ($camp['category_name_ar'] ?? '—'))) ?></span>
                     </div>
 
                     <div>

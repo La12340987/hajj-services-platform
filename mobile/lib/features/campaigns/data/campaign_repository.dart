@@ -13,6 +13,7 @@ class CampaignRepository {
   /// Fetch published campaigns catalog with optional filters and pagination
   Future<Map<String, dynamic>> getCampaigns({
     String? search,
+    dynamic season,
     int? seasonYear,
     int? categoryId,
     String? city,
@@ -31,7 +32,10 @@ class CampaignRepository {
     try {
       final query = <String, dynamic>{
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
-        if (seasonYear != null && seasonYear > 0) 'season': seasonYear.toString(),
+        if (season != null && season.toString().isNotEmpty)
+          'season': season.toString()
+        else if (seasonYear != null && seasonYear > 0)
+          'season': seasonYear.toString(),
         if (categoryId != null && categoryId > 0) 'category_id': categoryId.toString(),
         if (city != null && city.trim().isNotEmpty) 'city': city.trim(),
         if (region != null && region.trim().isNotEmpty) 'region': region.trim(),

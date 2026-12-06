@@ -189,6 +189,20 @@ class RepresentativeReviewRepository extends BaseRepository
             $submissionId = $submission ? (int)$submission['submission_id'] : 0;
             $submissionStatus = $submission['submission_status'] ?? ($campaign['visibility_status'] ?? 'draft');
 
+            if ($submissionId === 0) {
+                $insSub = $this->db->prepare("
+                    INSERT INTO campaign_submissions (campaign_id, company_id, representative_id, submission_status, current_step, created_at, updated_at)
+                    VALUES (:cid, :coid, :repid, 'draft', 1, NOW(), NOW())
+                ");
+                $insSub->execute([
+                    ':cid'   => $campaignId,
+                    ':coid'  => (int)$campaign['company_id'],
+                    ':repid' => $repUserId,
+                ]);
+                $submissionId = (int)$this->db->lastInsertId();
+                $submissionStatus = 'draft';
+            }
+
             // 3. Child section counts (Zero row duplication)
             // Housing
             $hStmt = $this->db->prepare("SELECT COUNT(*) FROM campaign_housing WHERE campaign_id = :cid");
@@ -210,13 +224,15 @@ class RepresentativeReviewRepository extends BaseRepository
             $sStmt->execute([':cid' => $campaignId]);
             $servicesCount = (int)$sStmt->fetchColumn();
 
-            // Submission Documents (Attached to the current submission)
-            $documentsCount = 0;
-            if ($submissionId > 0) {
-                $dStmt = $this->db->prepare("SELECT COUNT(*) FROM campaign_submission_documents WHERE submission_id = :sid");
-                $dStmt->execute([':sid' => $submissionId]);
-                $documentsCount = (int)$dStmt->fetchColumn();
-            }
+            // Submission Documents (Attached to the current submission or this campaign's submissions)
+            $dStmt = $this->db->prepare("
+                SELECT COUNT(*) 
+                FROM campaign_submission_documents csd 
+                JOIN campaign_submissions cs ON csd.submission_id = cs.id 
+                WHERE cs.campaign_id = :cid
+            ");
+            $dStmt->execute([':cid' => $campaignId]);
+            $documentsCount = (int)$dStmt->fetchColumn();
 
             // 4. Retrieve verification_records for trust-sensitive fields
             $vStmt = $this->db->prepare("
@@ -259,13 +275,16 @@ class RepresentativeReviewRepository extends BaseRepository
                 !empty($campaign['category_id'])
             );
 
+            $mediaRepo = new MediaRepository($this->db);
+            $hasCoverImage = $mediaRepo->hasCoverImage($campaignId);
+
             $stepEvaluation = [
                 1 => [
                     'key'         => 'basic_information',
                     'title_ar'    => 'المعلومات الأساسية',
                     'title_en'    => 'Basic Information',
                     'is_required' => true,
-                    'status'      => $hasBasicInfo ? 'complete' : 'incomplete',
+                    'status'      => ($hasBasicInfo && $hasCoverImage) ? 'complete' : 'incomplete',
                     'route'       => base_url('website/representative/campaigns/edit.php?id=' . $campaignId . '&step=basic'),
                     'count'       => $hasBasicInfo ? 1 : 0,
                 ],
@@ -300,7 +319,7 @@ class RepresentativeReviewRepository extends BaseRepository
                     'key'         => 'additional_services',
                     'title_ar'    => 'الخدمات الإضافية',
                     'title_en'    => 'Additional Services',
-                    'is_required' => false, // Optional section
+                    'is_required' => false,
                     'status'      => ($servicesCount > 0) ? 'complete' : 'not_required',
                     'route'       => base_url('website/representative/services/index.php?campaign_id=' . $campaignId),
                     'count'       => $servicesCount,
@@ -347,10 +366,37 @@ class RepresentativeReviewRepository extends BaseRepository
 
             $readinessPercentage = (int)round(($completedRequiredCount / count($requiredStepsKeys)) * 100);
 
+            // Synchronize campaign_submission_steps with real evaluated states
+            if ($submissionId > 0) {
+                try {
+                    $syncStepStmt = $this->db->prepare("
+                        INSERT INTO campaign_submission_steps (submission_id, step_number, step_name, is_completed, completed_at, updated_at)
+                        VALUES (:sid, :num, :name, :is_comp, :comp_at, NOW())
+                        ON DUPLICATE KEY UPDATE 
+                            is_completed = VALUES(is_completed),
+                            completed_at = VALUES(completed_at),
+                            updated_at = NOW()
+                    ");
+                    foreach ($stepEvaluation as $sNum => $sInfo) {
+                        $isComp = ($sInfo['status'] === 'complete') ? 1 : 0;
+                        $compAt = $isComp ? date('Y-m-d H:i:s') : null;
+                        $syncStepStmt->execute([
+                            ':sid'     => $submissionId,
+                            ':num'     => $sNum,
+                            ':name'    => $sInfo['key'],
+                            ':is_comp' => $isComp,
+                            ':comp_at' => $compAt,
+                        ]);
+                    }
+                } catch (Throwable $e) {
+                    error_log('RepresentativeReviewRepository sync step error: ' . $e->getMessage());
+                }
+            }
+
             // Submission eligibility
             $isEditable = in_array($submissionStatus, ['draft', 'changes_requested'], true);
             $isCompanyEligible = ((int)($campaign['company_is_active'] ?? 1) === 1) && (($campaign['company_approval_status'] ?? '') === 'approved');
-            $canSubmit = ($isEditable && empty($missingSections) && $isCompanyEligible && $submissionId > 0);
+            $canSubmit = ($isEditable && empty($missingSections) && $isCompanyEligible && $submissionId > 0 && $hasCoverImage);
 
             // 8. Retrieve Representative-visible review actions/feedback
             $feedbackStmt = $this->db->prepare("

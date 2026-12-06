@@ -49,7 +49,7 @@ $pdo = Database::getConnection();
 
 // Fetch real database options for discovery panel (zero fake records)
 $departureCities = $campaignService->getDepartureCities();
-$categories = $pdo->query("SELECT id, name_ar, name_en FROM campaign_categories ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+$categories = $pdo->query("SELECT id, name_ar, name_en FROM campaign_categories WHERE is_active = 1 ORDER BY sort_order ASC, name_ar ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
 $housingLocations = $housingRepo->getLocations();
 $transportModes = $transportRepo->getModes();
 $mealTypes = $mealRepo->getTypes();

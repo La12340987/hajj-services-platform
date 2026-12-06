@@ -1,3 +1,4 @@
+import '../../../../core/config/api_config.dart';
 import '../../../../core/utils/trust_evaluator.dart';
 import 'campaign_model.dart';
 import 'company_model.dart';
@@ -10,6 +11,15 @@ class CampaignDetailsModel {
   final String nameEn;
   final String slug;
   final int seasonYear;
+  final bool isHistorical;
+  final String? seasonBadge;
+  final String? historicalNotice;
+  final String? establishmentDate;
+  final String? history;
+  final String? historyAr;
+  final String? historyEn;
+  final String? appStoreAndroidUrl;
+  final String? appStoreIosUrl;
   final String? featuredImageUrl;
   final CampaignDetailCompany company;
   final CampaignDetailCategory category;
@@ -33,6 +43,15 @@ class CampaignDetailsModel {
     required this.nameEn,
     required this.slug,
     required this.seasonYear,
+    this.isHistorical = false,
+    this.seasonBadge,
+    this.historicalNotice,
+    this.establishmentDate,
+    this.history,
+    this.historyAr,
+    this.historyEn,
+    this.appStoreAndroidUrl,
+    this.appStoreIosUrl,
     this.featuredImageUrl,
     required this.company,
     required this.category,
@@ -56,6 +75,9 @@ class CampaignDetailsModel {
   String localizedCompanyName(String langCode) =>
       langCode == 'en' ? (company.nameEn.isNotEmpty ? company.nameEn : company.name) : (company.nameAr.isNotEmpty ? company.nameAr : company.name);
 
+  String? localizedHistory(String langCode) =>
+      langCode == 'en' ? (historyEn ?? historyAr ?? history) : (historyAr ?? historyEn ?? history);
+
   TrustStatus get priceTrustStatus => TrustEvaluator.parseStatus(pricing.status);
   TrustStatus get summaryTrustStatus => TrustEvaluator.parseStatus(verification.summaryStatus);
   TrustStatus get permitTrustStatus =>
@@ -70,16 +92,27 @@ class CampaignDetailsModel {
       campaignNameEn: nameEn,
       slug: slug,
       permitNumber: permit.number,
-      permitNumberStatus: permit.isVerified ? 'verified' : 'under_verification',
+      permitNumberStatus: permit.isVerified ? 'verified' : (permit.status ?? 'under_verification'),
+      permitIssuingAuthority: permit.issuingAuthority,
+      permitIssueDate: permit.issueDate,
+      permitExpiryDate: permit.expiryDate,
       price: pricing.amount,
       priceCurrency: pricing.currency,
       priceStatus: pricing.status,
       priceFormatted: pricing.formatted,
       descriptionAr: description,
       descriptionEn: description,
+      establishmentDate: establishmentDate,
+      historyAr: historyAr,
+      historyEn: historyEn,
+      appStoreAndroidUrl: appStoreAndroidUrl,
+      appStoreIosUrl: appStoreIosUrl,
       region: location.region,
       city: location.city,
       seasonYear: seasonYear,
+      isHistorical: isHistorical,
+      seasonBadge: seasonBadge,
+      historicalNotice: historicalNotice,
       visibilityStatus: 'published',
       verificationSummary: verification.summaryStatus,
       featuredImageUrl: featuredImageUrl,
@@ -88,12 +121,27 @@ class CampaignDetailsModel {
         nameAr: company.nameAr,
         nameEn: company.nameEn,
         licenseNumber: company.licenseNumber,
-        licenseStatus: company.isLicenseVerified ? 'verified' : 'unverified',
+        licenseStatus: company.isLicenseVerified ? 'verified' : (company.licenseStatus ?? 'unverified'),
         officialWebsiteUrl: company.website,
         headquartersCity: company.city,
+        establishmentDate: company.establishmentDate,
+        establishmentYear: company.establishmentYear,
+        descriptionAr: company.descriptionAr,
+        descriptionEn: company.descriptionEn,
+        historyAr: company.historyAr,
+        historyEn: company.historyEn,
+        licenseIssuingAuthority: company.licenseIssuingAuthority,
+        licenseIssueDate: company.licenseIssueDate,
+        licenseExpiryDate: company.licenseExpiryDate,
+        appStoreAndroidUrl: company.appStoreAndroidUrl,
+        appStoreIosUrl: company.appStoreIosUrl,
+        secondaryPhone: company.secondaryPhone,
+        officialEmail: company.officialEmail,
+        officialPhone: company.officialPhone,
+        participations: company.participations,
       ),
-      categoryNameAr: category.name,
-      categoryNameEn: category.name,
+      categoryNameAr: category.nameAr ?? category.name,
+      categoryNameEn: category.nameEn ?? category.name,
       categoryCode: category.code,
     );
   }
@@ -115,6 +163,17 @@ class CampaignDetailsModel {
     // Permit
     final permJson = (json['permit'] as Map<String, dynamic>?) ?? {};
     final permit = CampaignDetailPermit.fromJson(permJson);
+
+    // Official links
+    final linksJson = (json['official_links'] as Map<String, dynamic>?) ?? {};
+    final androidUrl = (linksJson['app_store_android_url'] ?? json['app_store_android_url'])?.toString();
+    final iosUrl = (linksJson['app_store_ios_url'] ?? json['app_store_ios_url'])?.toString();
+
+    final seasonYear = json['season_year'] is int
+        ? json['season_year'] as int
+        : int.tryParse(json['season_year']?.toString() ?? '0') ?? 0;
+
+    final isHistorical = json['is_historical'] == true || (seasonYear > 0 && seasonYear < 2027);
 
     // Pricing
     final priceJson = (json['pricing'] as Map<String, dynamic>?) ?? (json['price'] as Map<String, dynamic>?) ?? {};
@@ -166,10 +225,17 @@ class CampaignDetailsModel {
       nameAr: nameAr,
       nameEn: nameEn,
       slug: json['slug']?.toString() ?? '',
-      seasonYear: json['season_year'] is int
-          ? json['season_year'] as int
-          : int.tryParse(json['season_year']?.toString() ?? '0') ?? 0,
-      featuredImageUrl: json['featured_image_url']?.toString(),
+      seasonYear: seasonYear,
+      isHistorical: isHistorical,
+      seasonBadge: json['season_badge']?.toString() ?? (isHistorical ? 'موسم سابق' : 'الموسم الحالي'),
+      historicalNotice: json['historical_notice']?.toString(),
+      establishmentDate: (json['campaign_establishment_date'] ?? json['establishment_date'])?.toString(),
+      history: json['history']?.toString(),
+      historyAr: (json['campaign_history_ar'] ?? json['history_ar'])?.toString(),
+      historyEn: (json['campaign_history_en'] ?? json['history_en'])?.toString(),
+      appStoreAndroidUrl: androidUrl,
+      appStoreIosUrl: iosUrl,
+      featuredImageUrl: ApiConfig.resolveCampaignDetailsMedia(json),
       company: company,
       category: category,
       permit: permit,
@@ -194,10 +260,30 @@ class CampaignDetailCompany {
   final String nameAr;
   final String nameEn;
   final bool isLicenseVerified;
+  final bool isLicenseExpired;
   final String? licenseNumber;
+  final String? licenseStatus;
   final dynamic establishmentYear;
+  final String? establishmentDate;
   final String? website;
   final String? city;
+  final String? description;
+  final String? descriptionAr;
+  final String? descriptionEn;
+  final String? history;
+  final String? historyAr;
+  final String? historyEn;
+  final String? licenseIssuingAuthority;
+  final String? licenseIssueDate;
+  final String? licenseExpiryDate;
+  final String? appStoreAndroidUrl;
+  final String? appStoreIosUrl;
+  final String? secondaryPhone;
+  final String? officialEmail;
+  final String? officialPhone;
+  final List<CompanySeasonParticipationModel> participations;
+  final List<dynamic> documentedSeasons;
+  final int documentedSeasonsCount;
 
   const CampaignDetailCompany({
     required this.id,
@@ -205,24 +291,80 @@ class CampaignDetailCompany {
     required this.nameAr,
     required this.nameEn,
     required this.isLicenseVerified,
+    this.isLicenseExpired = false,
     this.licenseNumber,
+    this.licenseStatus,
     this.establishmentYear,
+    this.establishmentDate,
     this.website,
     this.city,
+    this.description,
+    this.descriptionAr,
+    this.descriptionEn,
+    this.history,
+    this.historyAr,
+    this.historyEn,
+    this.licenseIssuingAuthority,
+    this.licenseIssueDate,
+    this.licenseExpiryDate,
+    this.appStoreAndroidUrl,
+    this.appStoreIosUrl,
+    this.secondaryPhone,
+    this.officialEmail,
+    this.officialPhone,
+    this.participations = const [],
+    this.documentedSeasons = const [],
+    this.documentedSeasonsCount = 0,
   });
+
+  String? localizedDescription(String langCode) =>
+      langCode == 'en' ? (descriptionEn ?? descriptionAr ?? description) : (descriptionAr ?? descriptionEn ?? description);
+
+  String? localizedHistory(String langCode) =>
+      langCode == 'en' ? (historyEn ?? historyAr ?? history) : (historyAr ?? historyEn ?? history);
 
   factory CampaignDetailCompany.fromJson(Map<String, dynamic> json) {
     final rawName = json['name']?.toString() ?? '';
+    final partsRaw = (json['participations'] as List<dynamic>?) ??
+        (json['season_participations'] as List<dynamic>?) ??
+        [];
+    final participationsList = partsRaw
+        .whereType<Map<String, dynamic>>()
+        .map((p) => CompanySeasonParticipationModel.fromJson(p))
+        .toList();
+
     return CampaignDetailCompany(
       id: json['id'] is int ? json['id'] as int : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
       name: rawName,
       nameAr: (json['name_ar'] ?? rawName).toString(),
       nameEn: (json['name_en'] ?? rawName).toString(),
-      isLicenseVerified: json['is_license_verified'] == true,
+      isLicenseVerified: json['is_license_verified'] == true && json['is_license_expired'] != true,
+      isLicenseExpired: json['is_license_expired'] == true || json['license_status']?.toString() == 'expired',
       licenseNumber: json['license_number']?.toString(),
+      licenseStatus: json['license_status']?.toString(),
       establishmentYear: json['establishment_year'],
-      website: json['website']?.toString(),
-      city: json['city']?.toString(),
+      establishmentDate: json['establishment_date']?.toString(),
+      website: (json['website'] ?? json['official_website_url'])?.toString(),
+      city: (json['city'] ?? json['headquarters_city'])?.toString(),
+      description: json['description']?.toString(),
+      descriptionAr: json['description_ar']?.toString(),
+      descriptionEn: json['description_en']?.toString(),
+      history: json['history']?.toString(),
+      historyAr: json['history_ar']?.toString(),
+      historyEn: json['history_en']?.toString(),
+      licenseIssuingAuthority: json['license_issuing_authority']?.toString(),
+      licenseIssueDate: json['license_issue_date']?.toString(),
+      licenseExpiryDate: json['license_expiry_date']?.toString(),
+      appStoreAndroidUrl: json['app_store_android_url']?.toString(),
+      appStoreIosUrl: json['app_store_ios_url']?.toString(),
+      secondaryPhone: json['secondary_phone']?.toString(),
+      officialEmail: json['official_email']?.toString(),
+      officialPhone: json['official_phone']?.toString(),
+      participations: participationsList,
+      documentedSeasons: (json['documented_seasons'] as List<dynamic>?) ?? [],
+      documentedSeasonsCount: json['documented_seasons_count'] is int
+          ? json['documented_seasons_count'] as int
+          : int.tryParse(json['documented_seasons_count']?.toString() ?? '0') ?? 0,
     );
   }
 }
@@ -230,18 +372,32 @@ class CampaignDetailCompany {
 class CampaignDetailCategory {
   final int? id;
   final String? name;
+  final String? nameAr;
+  final String? nameEn;
   final String? code;
 
   const CampaignDetailCategory({
     this.id,
     this.name,
+    this.nameAr,
+    this.nameEn,
     this.code,
   });
 
+  String? localizedName(String langCode) {
+    if (langCode == 'en') {
+      return (nameEn != null && nameEn!.isNotEmpty) ? nameEn : (name ?? nameAr);
+    }
+    return (nameAr != null && nameAr!.isNotEmpty) ? nameAr : (name ?? nameEn);
+  }
+
   factory CampaignDetailCategory.fromJson(Map<String, dynamic> json) {
+    final rawName = json['name']?.toString();
     return CampaignDetailCategory(
       id: json['id'] is int ? json['id'] as int : int.tryParse(json['id']?.toString() ?? ''),
-      name: json['name']?.toString(),
+      name: rawName,
+      nameAr: (json['name_ar'] ?? rawName)?.toString(),
+      nameEn: (json['name_en'] ?? rawName)?.toString(),
       code: json['code']?.toString(),
     );
   }
@@ -250,16 +406,34 @@ class CampaignDetailCategory {
 class CampaignDetailPermit {
   final String? number;
   final bool isVerified;
+  final bool isHistorical;
+  final bool isExpired;
+  final String? status;
+  final String? issuingAuthority;
+  final String? issueDate;
+  final String? expiryDate;
 
   const CampaignDetailPermit({
     this.number,
     required this.isVerified,
+    this.isHistorical = false,
+    this.isExpired = false,
+    this.status,
+    this.issuingAuthority,
+    this.issueDate,
+    this.expiryDate,
   });
 
   factory CampaignDetailPermit.fromJson(Map<String, dynamic> json) {
     return CampaignDetailPermit(
       number: json['number']?.toString(),
       isVerified: json['is_verified'] == true,
+      isHistorical: json['is_historical'] == true,
+      isExpired: json['is_expired'] == true,
+      status: json['status']?.toString(),
+      issuingAuthority: json['issuing_authority']?.toString(),
+      issueDate: json['issue_date']?.toString(),
+      expiryDate: json['expiry_date']?.toString(),
     );
   }
 }
@@ -269,6 +443,7 @@ class CampaignDetailPricing {
   final String currency;
   final String? status;
   final bool isVerified;
+  final bool isHistorical;
   final String? formatted;
 
   const CampaignDetailPricing({
@@ -276,6 +451,7 @@ class CampaignDetailPricing {
     required this.currency,
     this.status,
     required this.isVerified,
+    this.isHistorical = false,
     this.formatted,
   });
 
@@ -285,6 +461,7 @@ class CampaignDetailPricing {
       currency: (json['currency'] ?? 'SAR').toString(),
       status: json['status']?.toString(),
       isVerified: json['is_verified'] == true,
+      isHistorical: json['is_historical'] == true,
       formatted: json['formatted']?.toString(),
     );
   }
@@ -317,9 +494,18 @@ class CampaignDetailVerification {
   });
 
   factory CampaignDetailVerification.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic>? resolvedFieldMap;
+    final rawFieldMap = json['field_map'];
+    if (rawFieldMap is Map<String, dynamic>) {
+      resolvedFieldMap = rawFieldMap;
+    } else if (rawFieldMap is Map) {
+      resolvedFieldMap = rawFieldMap.map((k, v) => MapEntry(k.toString(), v));
+    } else {
+      resolvedFieldMap = null;
+    }
     return CampaignDetailVerification(
       summaryStatus: (json['summary_status'] ?? 'unverified').toString(),
-      fieldMap: json['field_map'] as Map<String, dynamic>?,
+      fieldMap: resolvedFieldMap,
     );
   }
 }
@@ -444,7 +630,9 @@ class CampaignTransportationItem {
       provider: json['provider']?.toString(),
       vehicleType: json['vehicle_type']?.toString(),
       schedule: json['schedule']?.toString(),
-      includedInPrice: json['included_in_price'] == true,
+      includedInPrice: json['included_in_price'] == true ||
+          json['included_in_price'] == 1 ||
+          json['included_in_price'] == '1',
     );
   }
 }
@@ -479,7 +667,9 @@ class CampaignMealItem {
       servingTime: json['serving_time']?.toString(),
       daysAvailable: json['days_available']?.toString(),
       dietaryNotes: json['dietary_notes']?.toString(),
-      includedInPrice: json['included_in_price'] == true,
+      includedInPrice: json['included_in_price'] == true ||
+          json['included_in_price'] == 1 ||
+          json['included_in_price'] == '1',
     );
   }
 }
@@ -491,6 +681,7 @@ class CampaignServiceItem {
   final String category;
   final String? icon;
   final bool isIncluded;
+  final double? additionalCost;
   final String? details;
 
   const CampaignServiceItem({
@@ -500,6 +691,7 @@ class CampaignServiceItem {
     required this.category,
     this.icon,
     required this.isIncluded,
+    this.additionalCost,
     this.details,
   });
 
@@ -510,7 +702,8 @@ class CampaignServiceItem {
       name: json['name']?.toString() ?? '',
       category: json['category']?.toString() ?? '',
       icon: json['icon']?.toString(),
-      isIncluded: json['is_included'] == true,
+      isIncluded: json['is_included'] == true || json['is_included'] == 1 || json['is_included'] == '1',
+      additionalCost: json['additional_cost'] != null ? double.tryParse(json['additional_cost'].toString()) : null,
       details: json['details']?.toString(),
     );
   }

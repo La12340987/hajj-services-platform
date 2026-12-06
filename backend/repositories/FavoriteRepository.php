@@ -18,6 +18,7 @@ class FavoriteRepository extends BaseRepository
                 f.created_at AS favorited_at,
                 c.id,
                 c.company_id,
+                c.category_id,
                 c.campaign_name_ar,
                 c.campaign_name_en,
                 c.slug,
@@ -31,13 +32,28 @@ class FavoriteRepository extends BaseRepository
                 c.visibility_status,
                 c.verification_summary,
                 c.featured_image_url,
+                c.created_at,
+                c.updated_at,
                 comp.name_ar AS company_name_ar,
-                comp.name_en AS company_name_en
+                comp.name_en AS company_name_en,
+                comp.license_number,
+                comp.license_status,
+                cat.name_ar AS category_name_ar,
+                cat.name_en AS category_name_en,
+                cat.code AS category_code
             FROM favorites f
             JOIN campaigns c ON f.campaign_id = c.id
             JOIN companies comp ON c.company_id = comp.id
+            LEFT JOIN campaign_categories cat ON c.category_id = cat.id
             WHERE f.user_id = :user_id 
               AND c.visibility_status = 'published'
+              AND EXISTS (
+                  SELECT 1 FROM verification_records vr 
+                  WHERE vr.entity_type IN ('campaign', 'campaigns') 
+                    AND vr.entity_id = c.id 
+                    AND vr.status = 'verified' 
+                    AND vr.is_current = 1
+              )
             ORDER BY f.created_at DESC
         ");
         $stmt->execute([':user_id' => $userId]);
@@ -62,10 +78,18 @@ class FavoriteRepository extends BaseRepository
      */
     public function addFavorite(int $userId, int $campaignId): bool
     {
-        // 1. Ensure campaign exists and is published
+        // 1. Ensure campaign exists, is published, AND is officially verified
         $checkStmt = $this->db->prepare("
-            SELECT id FROM campaigns 
-            WHERE id = :id AND visibility_status = 'published' 
+            SELECT c.id FROM campaigns c
+            WHERE c.id = :id
+              AND c.visibility_status = 'published'
+              AND EXISTS (
+                  SELECT 1 FROM verification_records vr
+                  WHERE vr.entity_type IN ('campaign', 'campaigns')
+                    AND vr.entity_id = c.id
+                    AND vr.status = 'verified'
+                    AND vr.is_current = 1
+              )
             LIMIT 1
         ");
         $checkStmt->execute([':id' => $campaignId]);
@@ -92,5 +116,51 @@ class FavoriteRepository extends BaseRepository
         ");
         $stmt->execute([':user_id' => $userId, ':campaign_id' => $campaignId]);
         return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Count published and verified campaigns favorited by user
+     */
+    public function getFavoriteCount(int $userId): int
+    {
+        $stmt = $this->db->prepare("
+            SELECT COUNT(*) 
+            FROM favorites f
+            JOIN campaigns c ON f.campaign_id = c.id
+            WHERE f.user_id = :user_id
+              AND c.visibility_status = 'published'
+              AND EXISTS (
+                  SELECT 1 FROM verification_records vr
+                  WHERE vr.entity_type IN ('campaign', 'campaigns')
+                    AND vr.entity_id = c.id
+                    AND vr.status = 'verified'
+                    AND vr.is_current = 1
+              )
+        ");
+        $stmt->execute([':user_id' => $userId]);
+        return (int)$stmt->fetchColumn();
+    }
+
+    /**
+     * Get list of published and verified campaign IDs favorited by user
+     */
+    public function getFavoriteCampaignIds(int $userId): array
+    {
+        $stmt = $this->db->prepare("
+            SELECT f.campaign_id 
+            FROM favorites f
+            JOIN campaigns c ON f.campaign_id = c.id
+            WHERE f.user_id = :user_id
+              AND c.visibility_status = 'published'
+              AND EXISTS (
+                  SELECT 1 FROM verification_records vr
+                  WHERE vr.entity_type IN ('campaign', 'campaigns')
+                    AND vr.entity_id = c.id
+                    AND vr.status = 'verified'
+                    AND vr.is_current = 1
+              )
+        ");
+        $stmt->execute([':user_id' => $userId]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 }

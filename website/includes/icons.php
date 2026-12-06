@@ -26,6 +26,7 @@ function icon(string $name, string $class = '', array $attrs = []): string
         'bus' => '<rect x="3" y="3" width="18" height="15" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/><path d="M5 18v2"/><path d="M19 18v2"/>',
         'train' => '<rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16"/><path d="M12 3v8"/><circle cx="8" cy="14" r="1"/><circle cx="16" cy="14" r="1"/><path d="M6 17l-3 4"/><path d="M18 17l3 4"/>',
         'utensils' => '<path d="M18 2v6a3 3 0 0 1-3 3 3 3 0 0 1-3-3V2"/><path d="M15 11v11"/><path d="M5 2v8a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V2"/><path d="M7 12v10"/><path d="M5 2h4"/>',
+        'tag' => '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
         'scale' => '<path d="M12 3v18"/><path d="M6 7l6-4 6 4"/><path d="M3 13l3-6 3 6a3 3 0 0 1-6 0z"/><path d="M15 13l3-6 3 6a3 3 0 0 1-6 0z"/><path d="M4 21h16"/>',
         'book' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
         

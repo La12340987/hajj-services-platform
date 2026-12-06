@@ -25,3 +25,8 @@ function verify_csrf(?string $token): bool
 {
     return Session::verifyCsrfToken($token);
 }
+
+function csrf_verify(?string $token): bool
+{
+    return verify_csrf($token);
+}

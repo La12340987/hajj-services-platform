@@ -27,6 +27,7 @@ class AuthRepository {
       final response = await _apiClient.post(
         ApiEndpoints.authLogin,
         body: {
+          'email': emailOrPhone,
           'login': emailOrPhone,
           'password': password,
         },
@@ -102,6 +103,16 @@ class AuthRepository {
     }
   }
 
+  /// Register callback on 401 unauthenticated response from ApiClient
+  void setOnUnauthorized(void Function() onUnauthorized) {
+    _apiClient.onUnauthorized = onUnauthorized;
+  }
+
+  /// Clear stored session and token locally without sending remote request (e.g. on 401 expiration)
+  Future<void> clearLocalSession() async {
+    await _secureStorage.clearAuthData();
+  }
+
   /// Logout and clear stored session and token
   Future<void> logout() async {
     try {
@@ -140,20 +151,121 @@ class AuthRepository {
     required String fullName,
     required String email,
     required String phone,
+    String? nationality,
+    String? nationalId,
   }) async {
     try {
+      final payload = <String, dynamic>{
+        'full_name': fullName,
+        'email': email,
+        'phone': phone,
+      };
+      if (nationality != null) {
+        payload['nationality'] = nationality;
+      }
+      if (nationalId != null) {
+        payload['national_id'] = nationalId;
+      }
       final response = await _apiClient.put(
         ApiEndpoints.authMe,
-        body: {
-          'full_name': fullName,
-          'email': email,
-          'phone': phone,
-        },
+        body: payload,
       );
       final data = response['data'] as Map<String, dynamic>;
       final user = UserModel.fromJson(data['user'] as Map<String, dynamic>);
       await _secureStorage.saveUserSession(jsonEncode(user.toJson()));
       return user;
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw UnknownException(originalError: e);
+    }
+  }
+
+  /// Upload user profile avatar via POST /api/v1/auth/avatar
+  Future<UserModel> uploadAvatar({
+    required List<int> fileBytes,
+    required String filename,
+  }) async {
+    try {
+      final response = await _apiClient.postMultipart(
+        ApiEndpoints.authAvatar,
+        fileField: 'avatar',
+        fileBytes: fileBytes,
+        filename: filename,
+      );
+      final data = response['data'] as Map<String, dynamic>;
+      final user = UserModel.fromJson(data['user'] as Map<String, dynamic>);
+      await _secureStorage.saveUserSession(jsonEncode(user.toJson()));
+      return user;
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw UnknownException(originalError: e);
+    }
+  }
+
+  /// Change user password via POST /api/v1/auth/change-password
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    try {
+      await _apiClient.post(
+        ApiEndpoints.authChangePassword,
+        body: {
+          'current_password': currentPassword,
+          'new_password': newPassword,
+          'password_confirmation': confirmPassword,
+        },
+      );
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw UnknownException(originalError: e);
+    }
+  }
+
+  /// Request password recovery via POST /api/v1/auth/forgot-password
+  Future<Map<String, dynamic>> requestPasswordReset({required String email}) async {
+    try {
+      final response = await _apiClient.post(
+        ApiEndpoints.authForgotPassword,
+        body: {'email': email.trim()},
+      );
+      final data = response['data'] is Map<String, dynamic>
+          ? response['data'] as Map<String, dynamic>
+          : <String, dynamic>{};
+      return {
+        'message': (response['message'] ?? '').toString(),
+        'web_reset_url': data['web_reset_url']?.toString(),
+        'expires_in_minutes': data['expires_in_minutes'],
+      };
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw UnknownException(originalError: e);
+    }
+  }
+
+  /// Complete password reset via POST /api/v1/auth/reset-password
+  Future<String> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    try {
+      final response = await _apiClient.post(
+        ApiEndpoints.authResetPassword,
+        body: {
+          'email': email.trim(),
+          'token': token.trim(),
+          'password': password,
+          'password_confirmation': passwordConfirmation,
+        },
+      );
+      return (response['message'] ?? '').toString();
     } on AppException {
       rethrow;
     } catch (e) {

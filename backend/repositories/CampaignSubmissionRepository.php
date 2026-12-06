@@ -99,6 +99,7 @@ class CampaignSubmissionRepository extends BaseRepository
                     cs.reviewed_at,
                     cs.created_at AS submission_created_at,
                     c.id AS real_campaign_id,
+                    c.category_id,
                     c.campaign_name_ar,
                     c.campaign_name_en,
                     c.permit_number,
@@ -113,12 +114,15 @@ class CampaignSubmissionRepository extends BaseRepository
                     comp.name_ar AS company_name_ar,
                     comp.name_en AS company_name_en,
                     comp.license_number,
+                    cat.name_ar AS category_name_ar,
+                    cat.name_en AS category_name_en,
                     latest_rev.notes AS latest_feedback_notes,
                     latest_rev.action AS latest_review_action,
                     latest_rev.created_at AS latest_feedback_date
                 FROM campaign_submissions cs
                 LEFT JOIN campaigns c ON cs.campaign_id = c.id
                 LEFT JOIN companies comp ON (cs.company_id = comp.id OR c.company_id = comp.id)
+                LEFT JOIN campaign_categories cat ON c.category_id = cat.id
                 LEFT JOIN (
                     SELECT 
                         ara.entity_id,
@@ -211,6 +215,42 @@ class CampaignSubmissionRepository extends BaseRepository
                 ];
             }
 
+            // Category Requirement: Campaign category is strictly required before submission
+            $categoryId = !empty($submission['category_id']) ? (int)$submission['category_id'] : 0;
+            if ($categoryId <= 0 && $campaignId > 0) {
+                $campCatStmt = $this->db->prepare("SELECT category_id FROM campaigns WHERE id = :id LIMIT 1");
+                $campCatStmt->execute([':id' => $campaignId]);
+                $categoryId = (int)$campCatStmt->fetchColumn();
+            }
+
+            if ($categoryId <= 0) {
+                $this->rollBack();
+                return [
+                    'success' => false,
+                    'message' => 'يجب تحديد تصنيف الحملة قبل الإرسال للمراجعة.',
+                ];
+            }
+            $catExistsStmt = $this->db->prepare("SELECT id, is_active FROM campaign_categories WHERE id = :cat_id LIMIT 1");
+            $catExistsStmt->execute([':cat_id' => $categoryId]);
+            $catRow = $catExistsStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$catRow) {
+                $this->rollBack();
+                return [
+                    'success' => false,
+                    'message' => 'تصنيف الحملة المسند غير صالح أو لم يعد موجوداً في النظام.',
+                ];
+            }
+
+            // Cover Image Requirement: At least one active cover image is strictly required before submission
+            $mediaRepo = new MediaRepository($this->db);
+            if ($campaignId > 0 && !$mediaRepo->hasCoverImage($campaignId)) {
+                $this->rollBack();
+                return [
+                    'success' => false,
+                    'message' => 'يجب رفع وتحديد صورة غلاف رئيسية واحدة على الأقل للحملة قبل إرسالها للمراجعة.',
+                ];
+            }
+
             // 3. Update campaign_submissions state to 'submitted'
             // NEVER SET 'published'
             $subStmt = $this->db->prepare("
@@ -257,6 +297,38 @@ class CampaignSubmissionRepository extends BaseRepository
 
             if (!$isOuterTransaction) {
                 $this->commit();
+            }
+
+            // Real Event-Driven Notifications for Campaign Submission
+            try {
+                require_once __DIR__ . '/NotificationRepository.php';
+                $notifRepo = new NotificationRepository($this->db);
+                $targetCampId = $campaignId > 0 ? $campaignId : $submissionId;
+                
+                // 1. Notify General Administrators
+                $notifRepo->notifyAdmins(
+                    'campaign_submitted',
+                    'حملة بانتظار المراجعة والاعتماد',
+                    'أرسل ممثل الحملة طلباً لمراجعة وتدقيق الحملة للاعتماد والنشر.',
+                    'website/admin/campaigns/review.php?id=' . $targetCampId,
+                    'campaigns',
+                    $targetCampId,
+                    $repUserId
+                );
+
+                // 2. Notify Representative (Submission Acknowledgment)
+                $notifRepo->notifyUser(
+                    $repUserId,
+                    'campaign_submitted_ack',
+                    'تم تقديم الحملة للمراجعة بنجاح',
+                    'تم استلام طلب مراجعة حملتك وستقوم إدارة حجك بالتدقيق والرد قريباً.',
+                    'website/representative/index.php',
+                    'campaigns',
+                    $targetCampId,
+                    $repUserId
+                );
+            } catch (Throwable $ne) {
+                error_log('Notification error in submitForReview: ' . $ne->getMessage());
             }
 
             return [
@@ -329,17 +401,31 @@ class CampaignSubmissionRepository extends BaseRepository
 
     /**
      * Retrieve real categories defined in campaign_categories table.
+     * Only returns active categories, plus optionally the currently assigned category
+     * (even if inactive) to preserve historical category selection during edits.
      *
+     * @param int|null $currentCategoryId Optional current category to preserve
      * @return array<int, array<string, mixed>>
      */
-    public function getAvailableCategories(): array
+    public function getAvailableCategories(?int $currentCategoryId = null): array
     {
         try {
-            $stmt = $this->db->query("
-                SELECT id, code, name_ar, name_en, description_ar, description_en
-                FROM campaign_categories
-                ORDER BY name_ar ASC
-            ");
+            if ($currentCategoryId !== null && $currentCategoryId > 0) {
+                $stmt = $this->db->prepare("
+                    SELECT id, code, name_ar, name_en, description_ar, description_en, sort_order, is_active
+                    FROM campaign_categories
+                    WHERE is_active = 1 OR id = :current_id
+                    ORDER BY sort_order ASC, name_ar ASC, id ASC
+                ");
+                $stmt->execute([':current_id' => $currentCategoryId]);
+            } else {
+                $stmt = $this->db->query("
+                    SELECT id, code, name_ar, name_en, description_ar, description_en, sort_order, is_active
+                    FROM campaign_categories
+                    WHERE is_active = 1
+                    ORDER BY sort_order ASC, name_ar ASC, id ASC
+                ");
+            }
             return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable $e) {
             error_log('CampaignSubmissionRepository::getAvailableCategories error: ' . $e->getMessage());
@@ -389,8 +475,19 @@ class CampaignSubmissionRepository extends BaseRepository
             ? (int)$data['season_year']
             : (function_exists('get_current_hajj_season') ? get_current_hajj_season() : 2027);
 
-        // 4. Category validation (must exist or be null)
+        // 4. Category validation (must exist and be active if specified)
         $categoryId = !empty($data['category_id']) ? (int)$data['category_id'] : null;
+        if ($categoryId !== null) {
+            $catCheck = $this->db->prepare("SELECT id, is_active FROM campaign_categories WHERE id = :id LIMIT 1");
+            $catCheck->execute([':id' => $categoryId]);
+            $catRow = $catCheck->fetch(PDO::FETCH_ASSOC);
+            if (!$catRow || (int)$catRow['is_active'] !== 1) {
+                return [
+                    'success' => false,
+                    'message' => 'التصنيف المختار غير متاح حالياً.',
+                ];
+            }
+        }
 
         // 5. Price & permit normalization
         $price = null;
@@ -404,6 +501,15 @@ class CampaignSubmissionRepository extends BaseRepository
         $descAr = !empty($data['description_ar']) ? trim((string)$data['description_ar']) : null;
         $descEn = !empty($data['description_en']) ? trim((string)$data['description_en']) : null;
         $officialUrl = !empty($data['official_external_registration_url']) ? trim((string)$data['official_external_registration_url']) : null;
+        $city = !empty($data['city']) ? trim((string)$data['city']) : null;
+        $estDate = !empty($data['establishment_date']) ? trim((string)$data['establishment_date']) : null;
+        $historyAr = !empty($data['history_ar']) ? trim((string)$data['history_ar']) : null;
+        $historyEn = !empty($data['history_en']) ? trim((string)$data['history_en']) : null;
+        $permitIssueDate = !empty($data['permit_issue_date']) ? trim((string)$data['permit_issue_date']) : null;
+        $permitExpiryDate = !empty($data['permit_expiry_date']) ? trim((string)$data['permit_expiry_date']) : null;
+        $permitAuthority = !empty($data['permit_issuing_authority']) ? trim((string)$data['permit_issuing_authority']) : null;
+        $appAndroid = !empty($data['app_store_android_url']) ? trim((string)$data['app_store_android_url']) : null;
+        $appIos = !empty($data['app_store_ios_url']) ? trim((string)$data['app_store_ios_url']) : null;
 
         // 6. Generate unique slug
         $baseSlug = '';
@@ -434,14 +540,20 @@ class CampaignSubmissionRepository extends BaseRepository
             $campSql = "
                 INSERT INTO campaigns (
                     company_id, category_id, campaign_name_ar, campaign_name_en, slug,
-                    permit_number, permit_number_status, price, price_currency, price_status,
+                    permit_number, permit_issue_date, permit_expiry_date, permit_issuing_authority, permit_number_status,
+                    establishment_date, history_ar, history_en,
+                    price, price_currency, price_status,
                     description_ar, description_en, official_external_registration_url,
-                    season_year, visibility_status, verification_summary, created_at, updated_at
+                    app_store_android_url, app_store_ios_url,
+                    city, season_year, visibility_status, verification_summary, created_at, updated_at
                 ) VALUES (
                     :company_id, :category_id, :name_ar, :name_en, :slug,
-                    :permit_number, 'unverified', :price, 'SAR', 'unverified',
+                    :permit_number, :p_issue, :p_expiry, :p_auth, 'unverified',
+                    :est_date, :hist_ar, :hist_en,
+                    :price, 'SAR', 'unverified',
                     :desc_ar, :desc_en, :official_url,
-                    :season_year, 'draft', 'unverified', NOW(), NOW()
+                    :app_android, :app_ios,
+                    :city, :season_year, 'draft', 'unverified', NOW(), NOW()
                 )
             ";
             $campStmt = $this->db->prepare($campSql);
@@ -452,10 +564,19 @@ class CampaignSubmissionRepository extends BaseRepository
                 ':name_en'      => $nameEn !== '' ? $nameEn : $nameAr,
                 ':slug'         => $uniqueSlug,
                 ':permit_number'=> $permitNumber,
+                ':p_issue'      => $permitIssueDate,
+                ':p_expiry'     => $permitExpiryDate,
+                ':p_auth'       => $permitAuthority,
+                ':est_date'     => $estDate,
+                ':hist_ar'      => $historyAr,
+                ':hist_en'      => $historyEn,
                 ':price'        => $price,
                 ':desc_ar'      => $descAr,
                 ':desc_en'      => $descEn,
                 ':official_url' => $officialUrl,
+                ':app_android'  => $appAndroid,
+                ':app_ios'      => $appIos,
+                ':city'         => $city,
                 ':season_year'  => $seasonYear,
             ]);
             $campaignId = (int)$this->db->lastInsertId();
@@ -525,6 +646,38 @@ class CampaignSubmissionRepository extends BaseRepository
                 $this->commit();
             }
 
+            // Real Event-Driven Notifications for Campaign Submission
+            try {
+                require_once __DIR__ . '/NotificationRepository.php';
+                $notifRepo = new NotificationRepository($this->db);
+                $targetCampId = $campaignId > 0 ? $campaignId : $submissionId;
+                
+                // 1. Notify General Administrators
+                $notifRepo->notifyAdmins(
+                    'campaign_submitted',
+                    'حملة بانتظار المراجعة والاعتماد',
+                    'أرسل ممثل الحملة طلباً لمراجعة وتدقيق الحملة للاعتماد والنشر.',
+                    'website/admin/campaigns/review.php?id=' . $targetCampId,
+                    'campaigns',
+                    $targetCampId,
+                    $repUserId
+                );
+
+                // 2. Notify Representative (Submission Acknowledgment)
+                $notifRepo->notifyUser(
+                    $repUserId,
+                    'campaign_submitted_ack',
+                    'تم تقديم الحملة للمراجعة بنجاح',
+                    'تم استلام طلب مراجعة حملتك وستقوم إدارة حجك بالتدقيق والرد قريباً.',
+                    'website/representative/index.php',
+                    'campaigns',
+                    $targetCampId,
+                    $repUserId
+                );
+            } catch (Throwable $ne) {
+                error_log('Notification error in submitForReview: ' . $ne->getMessage());
+            }
+
             return [
                 'success'       => true,
                 'campaign_id'   => $campaignId,
@@ -539,6 +692,146 @@ class CampaignSubmissionRepository extends BaseRepository
             return [
                 'success' => false,
                 'message' => 'حدث خطأ أثناء حفظ مسودة الحملة: ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Update basic campaign fields for editable draft campaign.
+     *
+     * @param int $campaignId
+     * @param int $repUserId
+     * @param array<string, mixed> $data
+     * @return array{success: bool, message: string}
+     */
+    public function updateDraftCampaign(int $campaignId, int $repUserId, array $data): array
+    {
+        $wizard = $this->getCampaignSubmissionForWizard($campaignId, $repUserId);
+        if (!$wizard) {
+            return [
+                'success' => false,
+                'message' => 'الحملة غير موجودة أو لا تملك صلاحية تعديلها.',
+            ];
+        }
+
+        $subStatus = $wizard['submission_status'] ?? $wizard['visibility_status'] ?? 'draft';
+        if (!in_array($subStatus, ['draft', 'changes_requested'], true)) {
+            return [
+                'success' => false,
+                'message' => 'لا يمكن تعديل بيانات الحملة لأنها ليست في حالة مسودة أو مطلوب تعديلها.',
+            ];
+        }
+
+        $nameAr = trim((string)($data['campaign_name_ar'] ?? ''));
+        $nameEn = trim((string)($data['campaign_name_en'] ?? ''));
+        if ($nameAr === '') {
+            return [
+                'success' => false,
+                'message' => 'اسم الحملة باللغة العربية مطلوب.',
+            ];
+        }
+
+        // Preserve existing category if not provided in partial update
+        $categoryId = !empty($data['category_id'])
+            ? (int)$data['category_id']
+            : (!empty($wizard['category_id']) ? (int)$wizard['category_id'] : null);
+        if ($categoryId !== null) {
+            // Check if category is being changed
+            $currCamp = $this->db->prepare("SELECT category_id FROM campaigns WHERE id = :id LIMIT 1");
+            $currCamp->execute([':id' => $campaignId]);
+            $existingCatId = (int)$currCamp->fetchColumn();
+
+            if ($categoryId !== $existingCatId) {
+                // New/changed category must be active
+                $catCheck = $this->db->prepare("SELECT id, is_active FROM campaign_categories WHERE id = :id LIMIT 1");
+                $catCheck->execute([':id' => $categoryId]);
+                $catRow = $catCheck->fetch(PDO::FETCH_ASSOC);
+                if (!$catRow || (int)$catRow['is_active'] !== 1) {
+                    return [
+                        'success' => false,
+                        'message' => 'التصنيف المختار غير متاح حالياً.',
+                    ];
+                }
+            }
+        }
+
+        $price = null;
+        if (isset($data['price']) && $data['price'] !== '' && is_numeric($data['price'])) {
+            $price = round((float)$data['price'], 2);
+            if ($price < 0) {
+                $price = 0.00;
+            }
+        }
+        $permitNumber = !empty($data['permit_number']) ? trim((string)$data['permit_number']) : null;
+        $descAr = !empty($data['description_ar']) ? trim((string)$data['description_ar']) : null;
+        $descEn = !empty($data['description_en']) ? trim((string)$data['description_en']) : null;
+        $officialUrl = !empty($data['official_external_registration_url']) ? trim((string)$data['official_external_registration_url']) : null;
+        $city = array_key_exists('city', $data)
+            ? (!empty($data['city']) ? trim((string)$data['city']) : null)
+            : ($wizard['city'] ?? null);
+
+        $estDate = !empty($data['establishment_date']) ? trim((string)$data['establishment_date']) : ($wizard['establishment_date'] ?? null);
+        $historyAr = !empty($data['history_ar']) ? trim((string)$data['history_ar']) : ($wizard['history_ar'] ?? null);
+        $historyEn = !empty($data['history_en']) ? trim((string)$data['history_en']) : ($wizard['history_en'] ?? null);
+        $permitIssueDate = !empty($data['permit_issue_date']) ? trim((string)$data['permit_issue_date']) : ($wizard['permit_issue_date'] ?? null);
+        $permitExpiryDate = !empty($data['permit_expiry_date']) ? trim((string)$data['permit_expiry_date']) : ($wizard['permit_expiry_date'] ?? null);
+        $permitAuthority = !empty($data['permit_issuing_authority']) ? trim((string)$data['permit_issuing_authority']) : ($wizard['permit_issuing_authority'] ?? null);
+        $appAndroid = !empty($data['app_store_android_url']) ? trim((string)$data['app_store_android_url']) : ($wizard['app_store_android_url'] ?? null);
+        $appIos = !empty($data['app_store_ios_url']) ? trim((string)$data['app_store_ios_url']) : ($wizard['app_store_ios_url'] ?? null);
+
+        try {
+            $stmt = $this->db->prepare("
+                UPDATE campaigns SET
+                    campaign_name_ar = :name_ar,
+                    campaign_name_en = :name_en,
+                    category_id = :cat_id,
+                    price = :price,
+                    permit_number = :permit,
+                    permit_issue_date = :p_issue,
+                    permit_expiry_date = :p_expiry,
+                    permit_issuing_authority = :p_auth,
+                    establishment_date = :est_date,
+                    history_ar = :hist_ar,
+                    history_en = :hist_en,
+                    description_ar = :desc_ar,
+                    description_en = :desc_en,
+                    official_external_registration_url = :url,
+                    app_store_android_url = :app_android,
+                    app_store_ios_url = :app_ios,
+                    city = :city,
+                    updated_at = NOW()
+                WHERE id = :id
+            ");
+            $stmt->execute([
+                ':name_ar'     => $nameAr,
+                ':name_en'     => $nameEn !== '' ? $nameEn : null,
+                ':cat_id'      => $categoryId,
+                ':price'       => $price,
+                ':permit'      => $permitNumber,
+                ':p_issue'     => $permitIssueDate,
+                ':p_expiry'    => $permitExpiryDate,
+                ':p_auth'      => $permitAuthority,
+                ':est_date'    => $estDate,
+                ':hist_ar'     => $historyAr,
+                ':hist_en'     => $historyEn,
+                ':desc_ar'     => $descAr,
+                ':desc_en'     => $descEn,
+                ':url'         => $officialUrl,
+                ':app_android' => $appAndroid,
+                ':app_ios'     => $appIos,
+                ':city'        => $city,
+                ':id'          => $campaignId,
+            ]);
+
+            return [
+                'success' => true,
+                'message' => 'تم حفظ المعلومات الأساسية للحملة بنجاح.',
+            ];
+        } catch (Throwable $e) {
+            error_log('CampaignSubmissionRepository::updateDraftCampaign error: ' . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => 'حدث خطأ أثناء تحديث بيانات الحملة: ' . $e->getMessage(),
             ];
         }
     }
@@ -562,14 +855,24 @@ class CampaignSubmissionRepository extends BaseRepository
                     c.campaign_name_ar,
                     c.campaign_name_en,
                     c.slug,
+                    c.establishment_date,
+                    c.history_ar,
+                    c.history_en,
                     c.permit_number,
                     c.permit_number_status,
+                    c.permit_issue_date,
+                    c.permit_expiry_date,
+                    c.permit_issuing_authority,
                     c.price,
                     c.price_currency,
                     c.price_status,
                     c.description_ar,
                     c.description_en,
                     c.official_external_registration_url,
+                    c.app_store_android_url,
+                    c.app_store_ios_url,
+                    c.city,
+                    c.region,
                     c.season_year,
                     c.visibility_status,
                     c.verification_summary,
@@ -606,6 +909,25 @@ class CampaignSubmissionRepository extends BaseRepository
             }
 
             $subId = (int)($campaign['submission_id'] ?? 0);
+            if ($subId === 0) {
+                // Ensure a unified submission row exists for the wizard
+                $createSubStmt = $this->db->prepare("
+                    INSERT INTO campaign_submissions (
+                        campaign_id, company_id, representative_id, submission_status, current_step, created_at, updated_at
+                    ) VALUES (
+                        :campaign_id, :company_id, :rep_id, 'draft', 1, NOW(), NOW()
+                    )
+                ");
+                $createSubStmt->execute([
+                    ':campaign_id' => $campaignId,
+                    ':company_id'  => (int)$campaign['company_id'],
+                    ':rep_id'      => $repUserId,
+                ]);
+                $subId = (int)$this->db->lastInsertId();
+                $campaign['submission_id'] = $subId;
+                $campaign['submission_status'] = 'draft';
+                $campaign['current_step'] = 1;
+            }
 
             // Fetch Housing Records
             $hStmt = $this->db->prepare("
@@ -801,8 +1123,18 @@ class CampaignSubmissionRepository extends BaseRepository
     }
 
     /**
+     * Add single service link to campaign draft.
+     * Delegates to RepresentativeServicesRepository for single source of truth.
+     */
+    public function addCampaignService(int $campaignId, int $repUserId, int $serviceId, ?string $details = null): array
+    {
+        return (new RepresentativeServicesRepository())->addCampaignService($campaignId, $repUserId, $serviceId, $details);
+    }
+
+    /**
      * Synchronize services for campaign draft.
      * Validates that selected service IDs exist in real services table.
+     * Preserves existing campaign_services IDs so attached media is never orphaned.
      * Synchronizes Step 5 completion on current active submission only:
      * - If count > 0: marks Step 5 completed
      * - If count == 0: resets Step 5 to incomplete
@@ -839,9 +1171,24 @@ class CampaignSubmissionRepository extends BaseRepository
             }
             $sanitizedIds = array_values(array_unique($sanitizedIds));
 
-            $delStmt = $this->db->prepare("DELETE FROM campaign_services WHERE campaign_id = :camp_id");
-            $delStmt->execute([':camp_id' => $campaignId]);
+            // Fetch current campaign services mapping [service_id => id]
+            $curStmt = $this->db->prepare("SELECT service_id, id FROM campaign_services WHERE campaign_id = :camp_id");
+            $curStmt->execute([':camp_id' => $campaignId]);
+            $existingServiceToId = $curStmt->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
 
+            // 2. Remove unselected services
+            $toDeleteIds = [];
+            foreach ($existingServiceToId as $sId => $rowId) {
+                if (!in_array((int)$sId, $sanitizedIds, true)) {
+                    $toDeleteIds[] = (int)$rowId;
+                }
+            }
+            if (!empty($toDeleteIds)) {
+                $inClause = implode(',', $toDeleteIds);
+                $this->db->exec("DELETE FROM campaign_services WHERE id IN ($inClause)");
+            }
+
+            // 3. Insert newly selected services and update details for existing
             $insStmt = $this->db->prepare("
                 INSERT INTO campaign_services (
                     campaign_id, service_id, is_included, details_ar, created_at
@@ -849,14 +1196,21 @@ class CampaignSubmissionRepository extends BaseRepository
                     :camp_id, :srv_id, 1, :details, NOW()
                 )
             ");
+            $upStmt = $this->db->prepare("UPDATE campaign_services SET details_ar = :details WHERE id = :id");
 
             foreach ($sanitizedIds as $sId) {
                 $detailText = !empty($details[$sId]) ? trim((string)$details[$sId]) : null;
-                $insStmt->execute([
-                    ':camp_id' => $campaignId,
-                    ':srv_id'  => $sId,
-                    ':details' => $detailText,
-                ]);
+                if (isset($existingServiceToId[$sId])) {
+                    if ($detailText !== null) {
+                        $upStmt->execute([':details' => $detailText, ':id' => (int)$existingServiceToId[$sId]]);
+                    }
+                } else {
+                    $insStmt->execute([
+                        ':camp_id' => $campaignId,
+                        ':srv_id'  => $sId,
+                        ':details' => $detailText,
+                    ]);
+                }
             }
 
             // Step 5 Synchronization: affects ONLY current active submission
@@ -975,7 +1329,9 @@ class CampaignSubmissionRepository extends BaseRepository
             // Safely unlink physical file
             $storedRelPath = $doc['stored_path'] ?? '';
             if ($storedRelPath !== '') {
-                $webRoot = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'website';
+                $webRoot = function_exists('web_root_path')
+                    ? web_root_path()
+                    : (dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'website');
                 $candidatePath = $webRoot . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $storedRelPath);
                 $uploadBase = realpath($webRoot . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'campaign_documents');
                 $realCandidate = realpath($candidatePath);

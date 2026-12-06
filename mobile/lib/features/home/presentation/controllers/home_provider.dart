@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../campaigns/data/models/campaign_model.dart';
 import '../../../favorites/data/favorites_repository.dart';
+import '../../../favorites/presentation/controllers/favorites_provider.dart';
 import '../../data/home_repository.dart';
 
 enum HomeState {
@@ -21,9 +22,18 @@ class HomeProvider extends ChangeNotifier {
   List<CampaignModel> _featuredCampaigns = [];
   List<Map<String, dynamic>> _services = [];
   final Set<int> _favoriteCampaignIds = {};
+  FavoritesProvider? _favoritesProvider;
   String? _errorTranslationKey;
+  void Function(Map<String, dynamic> metaConfig)? onMetaConfigUpdated;
 
   HomeProvider(this._repository);
+
+  void attachFavoritesProvider(FavoritesProvider provider) {
+    if (_favoritesProvider != provider) {
+      _favoritesProvider = provider;
+      notifyListeners();
+    }
+  }
 
   HomeState get state => _state;
   bool get isLoading => _state == HomeState.loading;
@@ -34,7 +44,7 @@ class HomeProvider extends ChangeNotifier {
   Map<String, dynamic>? get metaConfig => _metaConfig;
   List<CampaignModel> get featuredCampaigns => List.unmodifiable(_featuredCampaigns);
   List<Map<String, dynamic>> get services => List.unmodifiable(_services);
-  Set<int> get favoriteCampaignIds => Set.unmodifiable(_favoriteCampaignIds);
+  Set<int> get favoriteCampaignIds => _favoritesProvider?.favoriteIds ?? Set.unmodifiable(_favoriteCampaignIds);
   String? get errorTranslationKey => _errorTranslationKey;
   String? get errorMessage => _errorTranslationKey;
 
@@ -43,7 +53,8 @@ class HomeProvider extends ChangeNotifier {
   String get currentSeasonHijri => _metaConfig?['current_season_hijri']?.toString() ?? '';
   String get seasonBadge => _metaConfig?['season_badge']?.toString() ?? '';
 
-  bool isCampaignFavorited(int campaignId) => _favoriteCampaignIds.contains(campaignId);
+  bool isCampaignFavorited(int campaignId) =>
+      _favoritesProvider?.isFavorited(campaignId) ?? _favoriteCampaignIds.contains(campaignId);
 
   /// Load or refresh Home screen data from canonical APIs
   Future<void> loadHomeData({
@@ -68,6 +79,7 @@ class HomeProvider extends ChangeNotifier {
       ]);
 
       _metaConfig = results[0] as Map<String, dynamic>;
+      onMetaConfigUpdated?.call(_metaConfig!);
       _featuredCampaigns = results[1] as List<CampaignModel>;
       _services = results[2] as List<Map<String, dynamic>>;
 
@@ -109,6 +121,10 @@ class HomeProvider extends ChangeNotifier {
     required int campaignId,
     required FavoritesRepository favoritesRepo,
   }) async {
+    if (_favoritesProvider != null) {
+      return _favoritesProvider!.toggleFavorite(campaignId: campaignId);
+    }
+
     final isFav = _favoriteCampaignIds.contains(campaignId);
 
     // Optimistic UI update

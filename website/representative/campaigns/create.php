@@ -104,6 +104,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isCompanyApproved) {
                 : 'Campaign name in English must not exceed 255 characters.';
         }
 
+        // Validation: Category ID (must be active if assigned)
+        if ($formData['category_id'] !== '') {
+            $catIdVal = (int)$formData['category_id'];
+            $matchingCat = array_filter($categories, fn($c) => (int)$c['id'] === $catIdVal && (int)($c['is_active'] ?? 1) === 1);
+            if (empty($matchingCat)) {
+                $errors['category_id'] = $isRtl 
+                    ? 'التصنيف المختار غير صالح أو غير متاح حالياً.' 
+                    : 'The selected category is invalid or currently unavailable.';
+            }
+        }
+
         // Validation: Price
         if ($formData['price'] !== '') {
             if (!is_numeric($formData['price']) || (float)$formData['price'] < 0) {
@@ -151,8 +162,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isCompanyApproved) {
             $result = $subRepo->createDraftCampaign($repUserId, $createData);
 
             if ($result['success'] && !empty($result['campaign_id'])) {
-                // Post-Redirect-Get to avoid duplicate draft creation on refresh
-                $redirectUrl = base_url('website/representative/campaigns/edit.php?id=' . (int)$result['campaign_id'] . '&step=accommodation&created=1');
+                $newCampaignId = (int)$result['campaign_id'];
+                $mediaService = new \HajjPlatform\Services\MediaService();
+                $mediaWarnings = [];
+
+                // 1. Attach Cover Image if uploaded
+                if (isset($_FILES['cover_image']) && is_array($_FILES['cover_image']) && ($_FILES['cover_image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+                    $coverRes = $mediaService->handleUpload(
+                        $newCampaignId,
+                        'campaign',
+                        $newCampaignId,
+                        'cover',
+                        $_FILES['cover_image'],
+                        ['alt_ar' => $formData['campaign_name_ar'], 'alt_en' => $formData['campaign_name_en']],
+                        $repUserId,
+                        true
+                    );
+                    if (!$coverRes['success']) {
+                        $mediaWarnings[] = ($isRtl ? 'تعذر رفع صورة الغلاف: ' : 'Failed to upload cover: ') . $coverRes['message'];
+                    }
+                }
+
+                // 2. Attach Gallery Images if uploaded
+                if (isset($_FILES['gallery_images']) && is_array($_FILES['gallery_images']['name'])) {
+                    $galNames = $_FILES['gallery_images']['name'];
+                    $count = count($galNames);
+                    for ($i = 0; $i < $count; $i++) {
+                        if (($_FILES['gallery_images']['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+                            $singleGal = [
+                                'name'     => $_FILES['gallery_images']['name'][$i],
+                                'type'     => $_FILES['gallery_images']['type'][$i] ?? '',
+                                'tmp_name' => $_FILES['gallery_images']['tmp_name'][$i],
+                                'error'    => $_FILES['gallery_images']['error'][$i],
+                                'size'     => $_FILES['gallery_images']['size'][$i],
+                            ];
+                            $galRes = $mediaService->handleUpload(
+                                $newCampaignId,
+                                'campaign',
+                                $newCampaignId,
+                                'gallery',
+                                $singleGal,
+                                [],
+                                $repUserId,
+                                false
+                            );
+                            if (!$galRes['success']) {
+                                $mediaWarnings[] = ($isRtl ? 'تعذر رفع إحدى صور المعرض: ' : 'Failed to upload gallery image: ') . $galRes['message'];
+                            }
+                        }
+                    }
+                }
+
+                if (!empty($mediaWarnings)) {
+                    \HajjPlatform\Core\Session::set('rep_flash', [
+                        'type' => 'warning',
+                        'message' => implode(' | ', $mediaWarnings),
+                    ]);
+                    $redirectUrl = base_url('website/representative/campaigns/edit.php?id=' . $newCampaignId . '&step=basic&created=1');
+                } else {
+                    $redirectUrl = base_url('website/representative/campaigns/edit.php?id=' . $newCampaignId . '&step=accommodation&created=1');
+                }
                 header('Location: ' . $redirectUrl);
                 exit;
             } else {
@@ -362,7 +431,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 </div>
             </div>
 
-            <form method="POST" action="<?= base_url('website/representative/campaigns/create.php') ?>" novalidate>
+            <form method="POST" action="<?= base_url('website/representative/campaigns/create.php') ?>" enctype="multipart/form-data" novalidate>
                 <?= csrf_field() ?>
 
                 <div class="wizard-form-grid">
@@ -434,18 +503,24 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                             id="category_id" 
                             name="category_id" 
                             class="wizard-select <?= !empty($errors['category_id']) ? 'is-invalid' : '' ?>"
+                            <?= empty($categories) ? 'disabled' : '' ?>
                         >
-                            <option value=""><?= $isRtl ? '-- اختر تصنيف الحملة --' : '-- Select Campaign Category --' ?></option>
                             <?php if (empty($categories)): ?>
-                                <option value="" disabled selected><?= $isRtl ? 'لا توجد تصنيفات معرّفة حالياً في النظام' : 'No categories currently defined in the system' ?></option>
+                                <option value="" disabled selected><?= $isRtl ? 'لا توجد تصنيفات حملات متاحة حالياً' : 'No campaign categories are currently available' ?></option>
                             <?php else: ?>
+                                <option value=""><?= $isRtl ? '-- اختر تصنيف الحملة --' : '-- Select Campaign Category --' ?></option>
                                 <?php foreach ($categories as $cat): ?>
                                     <option value="<?= (int)$cat['id'] ?>" <?= (string)$formData['category_id'] === (string)$cat['id'] ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($isRtl ? $cat['name_ar'] : ($cat['name_en'] ?: $cat['name_ar']), ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars($isRtl ? $cat['name_ar'] : (!empty($cat['name_en']) ? $cat['name_en'] : $cat['name_ar']), ENT_QUOTES, 'UTF-8') ?>
                                     </option>
                                 <?php endforeach; ?>
                             <?php endif; ?>
                         </select>
+                        <div class="wizard-helper-text" style="font-size: 0.8rem; color: var(--admin-text-muted, #64748b); margin-top: 0.35rem;">
+                            <?= $isRtl 
+                                ? 'يتم تحديد تصنيفات الحملات من قبل إدارة المنصة.' 
+                                : 'Campaign categories are managed by the platform administration.' ?>
+                        </div>
                         <?php if (!empty($errors['category_id'])): ?>
                             <div class="wizard-error-text"><?= htmlspecialchars($errors['category_id'], ENT_QUOTES, 'UTF-8') ?></div>
                         <?php endif; ?>
@@ -547,6 +622,63 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                             rows="3" 
                             placeholder="<?= $isRtl ? 'Write a brief description in English...' : 'Write a brief description in English...' ?>"
                         ><?= htmlspecialchars($formData['description_en'], ENT_QUOTES, 'UTF-8') ?></textarea>
+                    </div>
+
+                    <!-- Primary Campaign Cover Image -->
+                    <div class="wizard-form-full" style="border-top: 1px solid var(--admin-border-subtle); padding-top: 1.5rem; margin-top: 1rem;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+                            <label for="cover_image" class="wizard-label" style="margin-bottom: 0; font-size: 1rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem;">
+                                <?= icon('image', 'icon-sm') ?>
+                                <span><?= $isRtl ? 'صورة الغلاف الرئيسية' : 'Primary Cover Image' ?></span>
+                                <span class="admin-badge" style="background: rgba(180, 142, 63, 0.15); color: #8a6822; font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 4px;">
+                                    <?= $isRtl ? 'إلزامي للاعتماد' : 'Required for Approval' ?>
+                                </span>
+                            </label>
+                        </div>
+                        <p style="color: var(--admin-text-muted); font-size: 0.85rem; margin: 0 0 0.75rem;">
+                            <?= $isRtl 
+                                ? 'صورة الغلاف هي الهوية البصرية الرئيسية للحملة في دليل الحج، بطاقات البحث، والصفحة التعريفية.' 
+                                : 'The cover image serves as the main visual banner in the directory, search cards, and campaign profile.' ?>
+                        </p>
+                        <input 
+                            type="file" 
+                            id="cover_image" 
+                            name="cover_image" 
+                            accept="image/jpeg,image/png,image/webp" 
+                            class="wizard-input"
+                        >
+                        <div class="wizard-helper-text">
+                            <?= $isRtl ? 'الصيغ المدعومة: JPG, PNG, WEBP (الحد الأقصى 5 ميجابايت). يمكن رفعها الآن أو تعديلها لاحقاً.' : 'Supported formats: JPG, PNG, WEBP (Max 5MB). Can be uploaded now or updated later.' ?>
+                        </div>
+                    </div>
+
+                    <!-- Campaign Images (General Gallery) -->
+                    <div class="wizard-form-full" style="border-top: 1px solid var(--admin-border-subtle); padding-top: 1.5rem; margin-top: 1rem;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+                            <label for="gallery_images" class="wizard-label" style="margin-bottom: 0; font-size: 1rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem;">
+                                <?= icon('image', 'icon-sm') ?>
+                                <span><?= $isRtl ? 'صور الحملة' : 'Campaign Images' ?></span>
+                                <span class="admin-badge" style="background: var(--admin-bg-badge); color: var(--admin-text-muted); font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 4px;">
+                                    <?= $isRtl ? 'اختياري' : 'Optional' ?>
+                                </span>
+                            </label>
+                        </div>
+                        <p style="color: var(--admin-text-muted); font-size: 0.85rem; margin: 0 0 0.75rem;">
+                            <?= $isRtl 
+                                ? 'أضف صوراً إضافية لمعرض الحملة العام.' 
+                                : 'Add additional photos for the general campaign gallery.' ?>
+                        </p>
+                        <input 
+                            type="file" 
+                            id="gallery_images" 
+                            name="gallery_images[]" 
+                            multiple 
+                            accept="image/jpeg,image/png,image/webp" 
+                            class="wizard-input"
+                        >
+                        <div class="wizard-helper-text">
+                            <?= $isRtl ? 'يمكنك تحديد عدة صور معاً (الحد الأقصى لكل صورة 5 ميجابايت).' : 'You can select multiple photos at once (Max 5MB per photo).' ?>
+                        </div>
                     </div>
                 </div>
 

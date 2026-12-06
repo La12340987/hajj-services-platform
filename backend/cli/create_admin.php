@@ -1,21 +1,13 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Hajjk Platform - First Administrator Account Provisioning CLI
- * 
- * Secure one-time command-line utility for creating the initial Platform Administrator.
- * Refuses web/HTTP requests. Enforces strong password hashing and duplicate checks.
- */
 
-// 1. Strictly enforce CLI-only execution
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     echo "Error: This administrative utility can only be executed directly from the PHP Command Line Interface (CLI).\n";
     exit(1);
 }
 
-// 2. Load platform bootstrap and configuration
 require_once dirname(__DIR__) . '/bootstrap.php';
 
 use HajjPlatform\Repositories\UserRepository;
@@ -26,7 +18,6 @@ echo "========================================================\n\n";
 
 $userRepo = new UserRepository();
 
-// 3. Verify that the existing 'admin' role is present in the database
 $adminRole = $userRepo->findRoleByName('admin');
 if (!$adminRole) {
     fwrite(STDERR, "[ERROR] The authoritative 'admin' role was not found in the 'roles' table.\n");
@@ -34,7 +25,6 @@ if (!$adminRole) {
     exit(1);
 }
 
-// 4. Parse optional CLI options (--email, --phone, --password)
 $longOptions = [
     'email:',
     'phone:',
@@ -48,7 +38,6 @@ $phone = $cliOptions['phone'] ?? null;
 $password = $cliOptions['password'] ?? null;
 $confirm = $cliOptions['confirm'] ?? null;
 
-// Helper function to read from STDIN
 function promptInput(string $prompt): string {
     echo $prompt;
     $handle = fopen('php://stdin', 'r');
@@ -57,7 +46,6 @@ function promptInput(string $prompt): string {
     return trim((string)$line);
 }
 
-// 5. Interactively collect missing credentials
 if (empty($email)) {
     $email = promptInput("Enter Admin Email Address: ");
 }
@@ -73,13 +61,10 @@ if (empty($password)) {
     $confirm = $password;
 }
 
-// Fixed Administrator display name
 $fullName = 'مدير منصة حجك';
 
-// 6. Validation
 $errors = [];
 
-// 6.1 Email Validation
 $normalizedEmail = strtolower(trim((string)$email));
 if ($normalizedEmail === '') {
     $errors[] = "Email address is required.";
@@ -89,7 +74,6 @@ if ($normalizedEmail === '') {
     $errors[] = "An account with the email '{$normalizedEmail}' already exists in the system.";
 }
 
-// 6.2 Phone Validation
 $normalizedPhone = trim((string)$phone);
 $cleanedPhone = str_replace([' ', '-', '(', ')'], '', $normalizedPhone);
 if ($normalizedPhone === '') {
@@ -100,7 +84,6 @@ if ($normalizedPhone === '') {
     $errors[] = "An account with the phone number '{$normalizedPhone}' already exists in the system.";
 }
 
-// 6.3 Password Validation
 $rawPassword = (string)$password;
 if ($rawPassword === '') {
     $errors[] = "Password is required.";
@@ -114,7 +97,6 @@ if ($rawPassword !== (string)$confirm) {
     $errors[] = "Password and confirmation do not match.";
 }
 
-// If validation fails, abort with clear output
 if (!empty($errors)) {
     echo "\n[ABORTED] Could not provision administrator due to validation errors:\n";
     foreach ($errors as $idx => $err) {
@@ -124,10 +106,8 @@ if (!empty($errors)) {
     exit(1);
 }
 
-// 7. Secure Password Hashing
 $hashedPassword = password_hash($rawPassword, PASSWORD_DEFAULT);
 
-// 8. Create Administrator Account Record
 try {
     $adminUserId = $userRepo->create([
         'role_id'   => (int)$adminRole['id'],
@@ -138,7 +118,6 @@ try {
         'is_active' => 1
     ]);
 
-    // Verify account creation
     $createdUser = $userRepo->findById($adminUserId);
     if (!$createdUser) {
         throw new RuntimeException("Administrator record could not be confirmed after database insertion.");

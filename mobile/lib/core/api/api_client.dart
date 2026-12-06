@@ -12,9 +12,14 @@ class ApiClient {
   final SecureStorageService _secureStorage;
   String _activeLanguageCode = 'ar';
 
+  /// Centralized callback triggered when any authenticated request receives HTTP 401
+  void Function()? onUnauthorized;
+  bool _isNotifyingUnauthorized = false;
+
   ApiClient({
     http.Client? httpClient,
     SecureStorageService? secureStorage,
+    this.onUnauthorized,
   })  : _httpClient = httpClient ?? http.Client(),
         _secureStorage = secureStorage ?? SecureStorageService();
 
@@ -125,6 +130,102 @@ class ApiClient {
     });
   }
 
+  /// Multipart POST Request for file uploads (e.g. profile avatar)
+  Future<dynamic> postMultipart(
+    String path, {
+    Map<String, String>? fields,
+    required String fileField,
+    required List<int> fileBytes,
+    required String filename,
+  }) async {
+    try {
+      final uri = _buildUri(path);
+      final request = http.MultipartRequest('POST', uri);
+      final token = await _secureStorage.getAuthToken();
+      if (token != null && token.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      request.headers['Accept'] = 'application/json';
+      request.headers['Accept-Language'] = _activeLanguageCode;
+
+      if (fields != null) {
+        request.fields.addAll(fields);
+      }
+
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          fileField,
+          fileBytes,
+          filename: filename,
+        ),
+      );
+
+      final streamedResponse = await _httpClient.send(request).timeout(ApiConfig.requestTimeout);
+      final response = await http.Response.fromStream(streamedResponse);
+      return _handleResponse(response);
+    } on SocketException catch (e) {
+      throw NetworkUnavailableException(originalError: e);
+    } on TimeoutException catch (e) {
+      throw RequestTimeoutException(originalError: e);
+    } on http.ClientException catch (e) {
+      throw NetworkUnavailableException(originalError: e);
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw UnknownException(originalError: e);
+    }
+  }
+
+  /// Authenticated Binary GET Request (e.g. private historical participation documents).
+  /// Never passes credentials via query parameters; uses Bearer Authorization header only.
+  Future<({List<int> bytes, String contentType, String? filename})> getBytes(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    try {
+      final uri = _buildUri(path, queryParameters);
+      final reqHeaders = await _buildHeaders(extraHeaders: {
+        'Accept': 'application/pdf, image/jpeg, image/png, application/octet-stream, application/json',
+      });
+      reqHeaders.remove('Content-Type');
+
+      final response = await _httpClient
+          .get(uri, headers: reqHeaders)
+          .timeout(ApiConfig.requestTimeout);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final contentType = response.headers['content-type'] ?? 'application/octet-stream';
+        String? filename;
+        final disposition = response.headers['content-disposition'];
+        if (disposition != null) {
+          final match = RegExp(r'filename="?([^";]+)"?').firstMatch(disposition);
+          if (match != null) {
+            filename = match.group(1);
+          }
+        }
+        return (
+          bytes: response.bodyBytes,
+          contentType: contentType,
+          filename: filename,
+        );
+      }
+
+      // Delegate error status codes to standard JSON error parser
+      _handleResponse(response);
+      throw UnknownException();
+    } on SocketException catch (e) {
+      throw NetworkUnavailableException(originalError: e);
+    } on TimeoutException catch (e) {
+      throw RequestTimeoutException(originalError: e);
+    } on http.ClientException catch (e) {
+      throw NetworkUnavailableException(originalError: e);
+    } on AppException {
+      rethrow;
+    } catch (e) {
+      throw UnknownException(originalError: e);
+    }
+  }
+
   /// Internal Dispatcher and Error Normalizer
   Future<dynamic> _sendRequest(Future<http.Response> Function() requestFn) async {
     try {
@@ -165,12 +266,19 @@ class ApiClient {
 
     switch (statusCode) {
       case 401:
+        _notifyUnauthorized();
         throw UnauthorizedException(
           technicalMessage: message,
           originalError: decoded,
         );
       case 403:
+        final lowerMessage = (message ?? '').toLowerCase();
+        final isAccountDisabled = lowerMessage.contains('disabled') ||
+            lowerMessage.contains('معطل') ||
+            lowerMessage.contains('inactive') ||
+            lowerMessage.contains('غير نشط');
         throw ForbiddenException(
+          translationKey: isAccountDisabled ? 'auth.err_account_disabled' : 'errors.forbidden',
           technicalMessage: message,
           originalError: decoded,
         );
@@ -201,6 +309,52 @@ class ApiClient {
           originalError: decoded,
         );
     }
+  }
+
+  /// Triggers centralized onUnauthorized callback safely without repeated execution
+  void _notifyUnauthorized() {
+    if (_isNotifyingUnauthorized) return;
+    _isNotifyingUnauthorized = true;
+    try {
+      onUnauthorized?.call();
+    } finally {
+      Future.delayed(const Duration(milliseconds: 500), () {
+        _isNotifyingUnauthorized = false;
+      });
+    }
+  }
+
+  /// Redacts sensitive Bearer tokens from headers for safe logging/diagnostics
+  static Map<String, String> sanitizeHeadersForLogging(Map<String, String> headers) {
+    final sanitized = Map<String, String>.from(headers);
+    if (sanitized.containsKey('Authorization')) {
+      sanitized['Authorization'] = 'Bearer [REDACTED]';
+    }
+    return sanitized;
+  }
+
+  /// Redacts sensitive authentication tokens and passwords from data payloads for safe logging
+  static dynamic sanitizeDataForLogging(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final sanitized = Map<String, dynamic>.from(data);
+      if (sanitized.containsKey('token')) {
+        sanitized['token'] = '[REDACTED]';
+      }
+      if (sanitized.containsKey('Authorization')) {
+        sanitized['Authorization'] = 'Bearer [REDACTED]';
+      }
+      if (sanitized.containsKey('password')) {
+        sanitized['password'] = '[REDACTED]';
+      }
+      if (sanitized.containsKey('password_confirmation')) {
+        sanitized['password_confirmation'] = '[REDACTED]';
+      }
+      if (sanitized.containsKey('password_confirm')) {
+        sanitized['password_confirm'] = '[REDACTED]';
+      }
+      return sanitized;
+    }
+    return data;
   }
 
   void close() {

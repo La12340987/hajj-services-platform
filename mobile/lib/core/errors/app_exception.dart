@@ -14,6 +14,8 @@ abstract class AppException implements Exception {
     this.technicalMessage,
   });
 
+  String get message => technicalMessage ?? '';
+
   @override
   String toString() => 'AppException(key: $translationKey, statusCode: $statusCode, technicalMessage: $technicalMessage)';
 }

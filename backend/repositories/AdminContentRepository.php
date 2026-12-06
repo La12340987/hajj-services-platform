@@ -492,8 +492,10 @@ class AdminContentRepository extends BaseRepository
             $stmt = $this->db->query("SELECT COUNT(*) FROM `settings` WHERE `category` IN ('branding', 'season', 'contact') AND `value` IS NOT NULL AND `value` != ''");
             $counts['branding_settings_count'] = (int)$stmt->fetchColumn();
 
-            // 5. Media assets count (count uploaded files in website/uploads/site/)
-            $mediaDir = dirname(__DIR__, 2) . '/website/uploads/site';
+            // 5. Media assets count (count uploaded files in uploads/site/)
+            $mediaDir = function_exists('web_root_path')
+                ? web_root_path('uploads/site')
+                : (dirname(__DIR__, 2) . '/website/uploads/site');
             $mediaCount = 0;
             if (is_dir($mediaDir)) {
                 $files = scandir($mediaDir);

@@ -19,10 +19,15 @@ class MealApiController
 
     public function index(Request $request): Response
     {
+        $typeId = $request->getQuery('type_id') ?? $request->getQuery('meal_type_id');
+        $category = $request->getQuery('category') ?? $request->getQuery('meal_category');
+        $search = $request->getQuery('q') ?? $request->getQuery('search');
+
         $filters = [
             'campaign_id' => $request->getQuery('campaign_id'),
-            'meal_type_id' => $request->getQuery('type_id'),
-            'meal_category' => $request->getQuery('category')
+            'meal_type_id' => $typeId,
+            'meal_category' => $category,
+            'q' => $search,
         ];
         $filters = array_filter($filters, fn($v) => $v !== null && $v !== '');
 
@@ -38,6 +43,8 @@ class MealApiController
             'pagination' => $result['pagination'],
             'meta' => [
                 'locale' => I18n::getLocale(),
+                'types' => $this->mealRepo->getTypes(),
+                'categories' => $this->mealRepo->getCategories(),
                 'timestamp' => date('c')
             ]
         ]);

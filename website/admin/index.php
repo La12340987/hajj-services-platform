@@ -166,11 +166,12 @@ require_once __DIR__ . '/includes/layout-start.php';
                                                 <?= e($verStatus) ?>
                                             </span>
                                         </td>
-                                        <td>
-                                            <a href="<?= e($actionUrl) ?>" class="admin-btn admin-btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;" title="<?= $isRtl ? 'عرض ملف المراجعة' : 'View Submission Details' ?>">
-                                                <?= icon('eye', 'icon-xs') ?>
-                                                <span><?= $isRtl ? 'تفاصيل' : 'Details' ?></span>
-                                            </a>
+                                        <td style="text-align: center;">
+                                            <div class="admin-table-actions">
+                                                <a href="<?= e($actionUrl) ?>" class="admin-action-icon-btn admin-action-view" title="<?= $isRtl ? 'عرض ملف المراجعة' : 'View Submission Details' ?>" aria-label="<?= $isRtl ? 'عرض ملف المراجعة' : 'View Submission Details' ?>">
+                                                    <?= icon('eye', 'icon-xs') ?>
+                                                </a>
+                                            </div>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>

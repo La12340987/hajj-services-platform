@@ -61,6 +61,10 @@ if (!$reviewData) {
     redirect($safeReturn);
 }
 
+$repUserId = (int)($reviewData['representative_id'] ?? 0);
+require_once $projectRoot . '/backend/repositories/NotificationRepository.php';
+$notifRepo = new \HajjPlatform\Repositories\NotificationRepository();
+
 if ($actionType === 'approve') {
     // Admin approves the campaign (remains unpublished until separate publication action)
     $success = $adminCampaignRepo->approveCampaign(
@@ -72,6 +76,23 @@ if ($actionType === 'approve') {
     );
 
     if ($success) {
+        if ($repUserId > 0) {
+            try {
+                $notifRepo->notifyUser(
+                    $repUserId,
+                    'campaign_approved',
+                    'تمت الموافقة على الحملة',
+                    'وافقت إدارة المنظومة على بيانات حملتك، وهي بانتظار إجراء النشر.',
+                    'website/representative/campaigns/index.php?status=approved',
+                    'campaigns',
+                    $campaignId,
+                    $adminUserId
+                );
+            } catch (\Throwable $ne) {
+                error_log('Notification error: ' . $ne->getMessage());
+            }
+        }
+
         Session::set('campaign_flash', [
             'type' => 'success',
             'message_ar' => 'تمت الموافقة على الحملة بنجاح، وظلت غير منشورة بانتظار إجراء النشر المستقل.',
@@ -95,6 +116,23 @@ if ($actionType === 'approve') {
     );
 
     if ($success) {
+        if ($repUserId > 0) {
+            try {
+                $notifRepo->notifyUser(
+                    $repUserId,
+                    'campaign_published',
+                    'تم نشر الحملة بنجاح',
+                    'تم نشر حملتك رسمياً وأصبحت معروضة الآن في الدليل العام وتطبيقات الحجاج.',
+                    'website/campaigns/details.php?id=' . $campaignId,
+                    'campaigns',
+                    $campaignId,
+                    $adminUserId
+                );
+            } catch (\Throwable $ne) {
+                error_log('Notification error: ' . $ne->getMessage());
+            }
+        }
+
         Session::set('campaign_flash', [
             'type' => 'success',
             'message_ar' => 'تم نشر الحملة بنجاح، وأصبحت معروضة الآن في الدليل العام وتطبيقات الحجاج.',
@@ -118,6 +156,23 @@ if ($actionType === 'approve') {
     );
 
     if ($success) {
+        if ($repUserId > 0) {
+            try {
+                $notifRepo->notifyUser(
+                    $repUserId,
+                    'campaign_published',
+                    'تم اعتماد ونشر الحملة بنجاح',
+                    'تمت الموافقة ونشر حملتك رسمياً في الدليل العام للحملات وتطبيقات الحجاج.',
+                    'website/campaigns/details.php?id=' . $campaignId,
+                    'campaigns',
+                    $campaignId,
+                    $adminUserId
+                );
+            } catch (\Throwable $ne) {
+                error_log('Notification error: ' . $ne->getMessage());
+            }
+        }
+
         Session::set('campaign_flash', [
             'type' => 'success',
             'message_ar' => 'تمت الموافقة ونشر الحملة بنجاح، وأصبحت معروضة في الدليل العام للحملات.',
@@ -149,6 +204,23 @@ if ($actionType === 'approve') {
     );
 
     if ($success) {
+        if ($repUserId > 0) {
+            try {
+                $notifRepo->notifyUser(
+                    $repUserId,
+                    'campaign_changes_requested',
+                    'مطلوب تعديلات على بيانات الحملة',
+                    'طلبت إدارة المنظومة تعديلات على الحملة: ' . $notes,
+                    'website/representative/campaigns/edit.php?id=' . $campaignId . '&step=basic',
+                    'campaigns',
+                    $campaignId,
+                    $adminUserId
+                );
+            } catch (\Throwable $ne) {
+                error_log('Notification error: ' . $ne->getMessage());
+            }
+        }
+
         Session::set('campaign_flash', [
             'type' => 'success',
             'message_ar' => 'تم إرسال طلب التعديلات إلى ممثل الحملة بنجاح، وظلت الحملة غير منشورة.',
@@ -180,6 +252,23 @@ if ($actionType === 'approve') {
     );
 
     if ($success) {
+        if ($repUserId > 0) {
+            try {
+                $notifRepo->notifyUser(
+                    $repUserId,
+                    'campaign_rejected',
+                    'قرار بشأن طلب نشر الحملة',
+                    'نأسف لإبلاغك بأنه تم رفض طلب نشر الحملة للسبب التالي: ' . $notes,
+                    'website/representative/campaigns/index.php?status=rejected',
+                    'campaigns',
+                    $campaignId,
+                    $adminUserId
+                );
+            } catch (\Throwable $ne) {
+                error_log('Notification error: ' . $ne->getMessage());
+            }
+        }
+
         Session::set('campaign_flash', [
             'type' => 'success',
             'message_ar' => 'تم رفض طلب نشر الحملة بنجاح، مع بقاء الحملة غير منشورة وحفظ السجلات.',
@@ -190,6 +279,69 @@ if ($actionType === 'approve') {
             'type' => 'error',
             'message_ar' => 'تعذر تسجيل رفض الحملة في قاعدة البيانات.',
             'message_en' => 'Failed to record campaign rejection.',
+        ]);
+    }
+} elseif ($actionType === 'verify') {
+    // Explicit Admin Campaign Verification Action
+    $success = $adminCampaignRepo->verifyCampaign(
+        $campaignId,
+        $notes !== '' ? $notes : null,
+        $adminUserId,
+        $ipAddress,
+        $userAgent
+    );
+
+    if ($success) {
+        if ($repUserId > 0) {
+            try {
+                $notifRepo->notifyUser(
+                    $repUserId,
+                    'campaign_verified',
+                    'تم توثيق الحملة رسمياً',
+                    'تم توثيق بيانات حملتك رسمياً من قبل إدارة المنظومة.',
+                    'website/representative/campaigns/index.php',
+                    'campaigns',
+                    $campaignId,
+                    $adminUserId
+                );
+            } catch (\Throwable $ne) {
+                error_log('Notification error: ' . $ne->getMessage());
+            }
+        }
+
+        Session::set('campaign_flash', [
+            'type' => 'success',
+            'message_ar' => 'تم توثيق الحملة بنجاح وأصبحت موثقة رسمياً في النظام.',
+            'message_en' => 'Campaign verified successfully and is now officially verified in the system.',
+        ]);
+    } else {
+        Session::set('campaign_flash', [
+            'type' => 'error',
+            'message_ar' => 'تعذر إتمام عملية توثيق الحملة في قاعدة البيانات.',
+            'message_en' => 'Failed to verify campaign in database.',
+        ]);
+    }
+} elseif ($actionType === 'delete') {
+    // Explicit Admin Permanent Campaign Deletion Action
+    $res = $adminCampaignRepo->deleteCampaignPermanently(
+        $campaignId,
+        $adminUserId,
+        $ipAddress,
+        $userAgent
+    );
+
+    if ($res['success']) {
+        Session::set('campaign_flash', [
+            'type' => 'success',
+            'message_ar' => 'تم حذف الحملة نهائيًا بنجاح.',
+            'message_en' => 'Campaign permanently deleted successfully.',
+        ]);
+        redirect(base_url('website/admin/campaigns/index.php'));
+    } else {
+        Session::set('campaign_flash', [
+            'type' => 'error',
+            'message_ar' => 'تعذر إتمام عملية حذف الحملة نهائياً: ' . ($res['message'] ?? ''),
+            'message_en' => 'Failed to permanently delete campaign: ' . ($res['message'] ?? ''),
         ]);
     }
 } else {

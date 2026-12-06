@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 3) . '/backend/bootstrap.php';
 require_once dirname(__DIR__, 2) . '/includes/icons.php';
+require_once dirname(__DIR__, 2) . '/includes/media_manager.php';
 
 use HajjPlatform\Core\Session;
 use HajjPlatform\Lang\I18n;
@@ -246,6 +247,28 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <?= $isRtl ? 'لم يتم إدخال تفاصيل مخصصة، الخدمة مشمولة وفق المعايير العامة للمنصة.' : 'No custom details provided. Service is included per general platform standards.' ?>
                     </p>
                 <?php endif; ?>
+            </div>
+
+            <!-- Service Media Section -->
+            <?php
+            $mediaRepo = new \HajjPlatform\Repositories\MediaRepository();
+            $serviceMedia = $mediaRepo->getEntityMedia('campaign_service', $serviceLinkId, 'service');
+            $canEditService = in_array($serviceLink['campaign_status'] ?? '', ['draft', 'changes_requested'], true);
+            ?>
+            <div style="margin-top: 1.5rem;">
+                <?= renderMediaManager(
+                    'campaign_service',
+                    $serviceLinkId,
+                    (int)$serviceLink['campaign_id'],
+                    'service',
+                    $serviceMedia,
+                    $canEditService,
+                    base_url('website/representative/media/action.php'),
+                    'website/representative/services/view.php?id=' . $serviceLinkId,
+                    $isRtl ? 'صور الخدمة' : 'Service Images',
+                    $isRtl ? 'أضف صورًا خاصة بهذه الخدمة التابعة للحملة.' : 'Add images for this campaign service.',
+                    false
+                ) ?>
             </div>
         </section>
 

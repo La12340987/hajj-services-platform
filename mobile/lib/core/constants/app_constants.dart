@@ -7,9 +7,6 @@ class AppConstants {
   static const String appTaglineAr = 'منصة خدمات وتوثيق حملات الحج';
   static const String appTaglineEn = 'Hajj Campaign Services & Verification Platform';
 
-  // Current Season
-  static const String defaultSeasonYear = '2026';
-
   // Locales
   static const String localeArabic = 'ar';
   static const String localeEnglish = 'en';

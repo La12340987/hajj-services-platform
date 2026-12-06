@@ -104,6 +104,11 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
         <?php
             $userId = (int)($item['id'] ?? 0);
             $userInitial = mb_substr($userName !== '' ? $userName : 'م', 0, 1, 'UTF-8');
+            $userAvatarSrc = !empty($item['avatar_url'])
+                ? ((str_starts_with($item['avatar_url'], 'http') || str_starts_with($item['avatar_url'], '/')) 
+                    ? $item['avatar_url'] 
+                    : base_url($item['avatar_url']))
+                : null;
             
             $roleCode = (string)($item['role_code'] ?? 'pilgrim');
             $roleMeta = $roleMetadata[$roleCode] ?? [
@@ -149,8 +154,13 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                     <div class="admin-card-body" style="padding: 1.5rem;">
                         <div style="display: flex; align-items: center; gap: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--admin-border-subtle); margin-bottom: 1.25rem;">
-                            <div class="review-avatar-box" style="width: 56px; height: 56px; font-size: 1.4rem;">
-                                <?= e($userInitial) ?>
+                            <div class="review-avatar-box user-avatar-circle" style="width: 56px; height: 56px; font-size: 1.4rem;" aria-hidden="true">
+                                <?php if ($userAvatarSrc): ?>
+                                    <img src="<?= e($userAvatarSrc) ?>" alt="" class="user-avatar-img" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';">
+                                    <span class="user-avatar-fallback" style="display: none;"><?= e($userInitial) ?></span>
+                                <?php else: ?>
+                                    <span class="user-avatar-fallback"><?= e($userInitial) ?></span>
+                                <?php endif; ?>
                             </div>
                             <div>
                                 <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--admin-text-title); margin: 0 0 0.35rem 0;">

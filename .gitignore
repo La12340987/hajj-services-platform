@@ -1,30 +1,99 @@
-# Environment file
+# Environment files & local secrets (keep public templates tracked)
 .env
+.env.*
+!.env.example
+!.env.production.example
 
-# Dependencies
+# Composer dependencies (reproducible via `composer install`)
 /vendor/
 
-# Uploads & Temp files
+# Runtime uploads (keep only security protections, directory scaffolds, and approved default branding)
 /website/uploads/*
 !/website/uploads/.gitkeep
+!/website/uploads/.htaccess
+!/website/uploads/campaigns/
+/website/uploads/campaigns/*
+!/website/uploads/campaigns/.gitkeep
+!/website/uploads/profiles/
+/website/uploads/profiles/*
+!/website/uploads/profiles/.gitkeep
+!/website/uploads/campaign_documents/
+/website/uploads/campaign_documents/*
+!/website/uploads/campaign_documents/.gitkeep
+!/website/uploads/campaign_documents/.htaccess
+!/website/uploads/site/
+/website/uploads/site/*
+!/website/uploads/site/logo_1794675729_2896f5f8f31f.png
+!/website/uploads/site/icon_1794675777_69f283df995e.png
+!/website/uploads/site/favicon_1794675764_8447ca420b0c.webp
 
-# IDE & Editor caches
+# Runtime logs & private backend storage (keep protections and directory scaffolds)
+/storage/*
+!/storage/.htaccess
+!/storage/logs/
+/storage/logs/*
+!/storage/logs/.gitkeep
+
+/backend/storage/*
+!/backend/storage/.htaccess
+!/backend/storage/private_documents/
+/backend/storage/private_documents/*
+!/backend/storage/private_documents/participations/
+/backend/storage/private_documents/participations/*
+!/backend/storage/private_documents/participations/.gitkeep
+
+# Private unverified candidate company seed script (preserved locally, excluded from public repo)
+/backend/cli/seed_candidate_companies.php
+
+# IDE, OS & editor caches
 .idea/
 .vscode/
+*.iml
+*.ipr
+*.iws
 *.swp
 *.swo
 *~
 .DS_Store
 Thumbs.db
 
-# Logs & Dumps
+# Logs, heap dumps & JVM crash logs
 *.log
-*.sql.gz
+*.hprof
+hs_err_pid*.log
+replay_pid*.log
 
+# Private database dumps & operational SQL exports (keep database/*.sql and backend/migrations/*.sql tracked)
+/hajj_services_db*.sql
+/*_backup*.sql
+*.sql.gz
+*.dump
+*.bak
+
+# Local experiments, temporary scripts & scratch directories
+/scratch/
+
+# Android release signing keys, encrypted backups & credential properties (NEVER commit)
+*.jks
+*.keystore
+*.dpapi
+**/android/key.properties
+key.properties
 
 # Mobile local machine-specific environment configurations
 mobile/env/*.local.json
 mobile/env/dev.local.json
 
-# Local experiments and temporary scripts
-/scratch/
+# Flutter, Gradle & Kotlin generated caches/build outputs
+/mobile/build/
+/mobile/.dart_tool/
+/mobile/android/.gradle/
+/mobile/android/.kotlin/
+/mobile/android/local.properties
+/mobile/.flutter-plugins
+/mobile/.flutter-plugins-dependencies
+
+# Android release packages & private deployment bundles
+*.apk
+*.aab
+/deployment/

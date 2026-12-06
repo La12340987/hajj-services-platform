@@ -431,32 +431,32 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                                 <!-- State-Aware Actions -->
                                 <td style="text-align: center;">
-                                    <div style="display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;">
+                                    <div class="admin-table-actions">
                                         <!-- 1. View Campaign (Always available) -->
                                         <?php if ($campId > 0): ?>
-                                            <a href="<?= base_url('website/campaigns/details.php?id=' . $campId) ?>" class="admin-icon-btn" title="<?= $isRtl ? 'عرض الحملة' : 'View Campaign' ?>" aria-label="<?= $isRtl ? 'عرض الحملة' : 'View Campaign' ?>" target="_blank" rel="noopener">
+                                            <a href="<?= base_url('website/campaigns/details.php?id=' . $campId) ?>" class="admin-action-icon-btn admin-action-view" title="<?= $isRtl ? 'عرض الحملة' : 'View Campaign' ?>" aria-label="<?= $isRtl ? 'عرض الحملة' : 'View Campaign' ?>" target="_blank" rel="noopener">
                                                 <?= icon('eye', 'icon-sm') ?>
                                             </a>
                                         <?php else: ?>
-                                            <a href="<?= base_url('website/representative/index.php#submission-' . $submissionId) ?>" class="admin-icon-btn" title="<?= $isRtl ? 'عرض تفاصيل الطلب' : 'View Submission Details' ?>" aria-label="<?= $isRtl ? 'عرض تفاصيل الطلب' : 'View Submission Details' ?>">
+                                            <a href="<?= base_url('website/representative/index.php#submission-' . $submissionId) ?>" class="admin-action-icon-btn admin-action-view" title="<?= $isRtl ? 'عرض تفاصيل الطلب' : 'View Submission Details' ?>" aria-label="<?= $isRtl ? 'عرض تفاصيل الطلب' : 'View Submission Details' ?>">
                                                 <?= icon('eye', 'icon-sm') ?>
                                             </a>
                                         <?php endif; ?>
 
                                         <!-- 2. Edit Campaign (Allowed ONLY when draft or changes_requested) -->
                                         <?php if ($canEdit): ?>
-                                            <a href="<?= base_url('website/representative/campaigns/edit.php?id=' . ($campId > 0 ? $campId : $submissionId) . '&step=basic') ?>" class="admin-icon-btn" title="<?= $isRtl ? 'تعديل الحملة' : 'Edit Campaign' ?>" aria-label="<?= $isRtl ? 'تعديل الحملة' : 'Edit Campaign' ?>">
+                                            <a href="<?= base_url('website/representative/campaigns/edit.php?id=' . ($campId > 0 ? $campId : $submissionId) . '&step=basic') ?>" class="admin-action-icon-btn admin-action-edit" title="<?= $isRtl ? 'تعديل الحملة' : 'Edit Campaign' ?>" aria-label="<?= $isRtl ? 'تعديل الحملة' : 'Edit Campaign' ?>">
                                                 <?= icon('edit', 'icon-sm') ?>
                                             </a>
                                         <?php endif; ?>
 
                                         <!-- 3. Submit for Review (Allowed ONLY when draft or changes_requested) -->
                                         <?php if ($canSubmitReview): ?>
-                                            <form method="POST" action="<?= base_url('website/representative/campaigns/index.php') ?>" style="display: inline;" onsubmit="return confirm('<?= $isRtl ? 'هل أنت متأكد من رغبتك في إرسال الحملة لإدارة المنصة للمراجعة؟' : 'Are you sure you want to submit this campaign for review?' ?>');">
+                                            <form method="POST" action="<?= base_url('website/representative/campaigns/index.php') ?>" style="display: inline; margin: 0;" onsubmit="return confirm('<?= $isRtl ? 'هل أنت متأكد من رغبتك في إرسال الحملة لإدارة المنصة للمراجعة؟' : 'Are you sure you want to submit this campaign for review?' ?>');">
                                                 <?= csrf_field() ?>
                                                 <input type="hidden" name="action" value="request_publication">
                                                 <input type="hidden" name="submission_id" value="<?= $submissionId ?>">
-                                                <button type="submit" class="admin-icon-btn" style="color: var(--admin-emerald); background: var(--admin-gold-subtle);" title="<?= $isRtl ? 'إرسال للمراجعة' : 'Submit for Review' ?>" aria-label="<?= $isRtl ? 'إرسال للمراجعة' : 'Submit for Review' ?>">
+                                                <button type="submit" class="admin-action-icon-btn admin-action-approve" title="<?= $isRtl ? 'إرسال للمراجعة' : 'Submit for Review' ?>" aria-label="<?= $isRtl ? 'إرسال للمراجعة' : 'Submit for Review' ?>">
                                                     <?= icon('send', 'icon-sm') ?>
                                                 </button>
                                             </form>

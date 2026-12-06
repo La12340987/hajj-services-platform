@@ -10,6 +10,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const drawerOverlay = document.getElementById('mobile-drawer');
 
   function openDrawer() {
+    if (typeof window.closeAllPublicDropdowns === 'function') {
+      window.closeAllPublicDropdowns();
+    }
     if (drawerOverlay) {
       drawerOverlay.style.display = 'flex';
       if (mobileToggle) mobileToggle.setAttribute('aria-expanded', 'true');
@@ -187,102 +190,428 @@ function initHeroSlider() {
   startAutoplay();
 }
 
-// Comparison Management (Rule #20: 2-3 campaigns, IDs only)
-const COMPARE_STORAGE_KEY = 'hajj_compare_ids';
+// Comparison Management (Canonical State Architecture: Rule #20: 2-3 campaigns, IDs only)
+const COMPARE_STORAGE_KEY = 'hajjk_compare_ids';
+const COMPARE_LEGACY_KEY = 'hajj_compare_ids';
 
-function getStoredCompareIds() {
+/**
+ * Normalizes any campaign ID to a clean string or null if invalid.
+ */
+function normalizeCampaignId(id) {
+  if (id === null || id === undefined) return null;
+  const s = String(id).trim();
+  return /^\d+$/.test(s) ? s : null;
+}
+
+/**
+ * Reads canonical selected campaign IDs from storage.
+ * @returns {string[]} Array of unique string IDs (max 3)
+ */
+function getSelectedCampaignIds() {
   try {
-    const raw = sessionStorage.getItem(COMPARE_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    let raw = sessionStorage.getItem(COMPARE_STORAGE_KEY);
+    if (!raw) {
+      // Fallback / migration from legacy key
+      raw = sessionStorage.getItem(COMPARE_LEGACY_KEY);
+    }
+    if (!raw) return [];
+
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    const normalized = [];
+    for (const item of parsed) {
+      const norm = normalizeCampaignId(item);
+      if (norm && !normalized.includes(norm)) {
+        normalized.push(norm);
+        if (normalized.length === 3) break;
+      }
+    }
+    return normalized;
   } catch (e) {
     return [];
   }
 }
 
-function saveCompareIds(ids) {
-  try {
-    sessionStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(ids));
-  } catch (e) {}
-  updateCompareTrayUI(ids);
+// Backwards-compatible alias for existing callers
+function getStoredCompareIds() {
+  return getSelectedCampaignIds();
 }
 
-function handleCompareToggle(id, name) {
-  let ids = getStoredCompareIds();
-  const chk = document.getElementById(`compare-chk-${id}`);
+/**
+ * Saves canonical selected campaign IDs to storage and syncs all UI elements.
+ * @param {Array<string|number>} ids
+ */
+function setSelectedCampaignIds(ids) {
+  const normalized = [];
+  if (Array.isArray(ids)) {
+    for (const item of ids) {
+      const norm = normalizeCampaignId(item);
+      if (norm && !normalized.includes(norm)) {
+        normalized.push(norm);
+        if (normalized.length === 3) break;
+      }
+    }
+  }
 
-  if (chk && chk.checked) {
-    if (ids.length >= 3) {
-      alert('الحد الأقصى للمقارنة هو 3 حملات / Maximum 3 campaigns allowed');
-      chk.checked = false;
+  try {
+    const json = JSON.stringify(normalized);
+    sessionStorage.setItem(COMPARE_STORAGE_KEY, json);
+    sessionStorage.setItem(COMPARE_LEGACY_KEY, json);
+  } catch (e) {}
+
+  syncCompareUI(normalized);
+}
+
+// Backwards-compatible alias
+function saveCompareIds(ids) {
+  setSelectedCampaignIds(ids);
+}
+
+/**
+ * Toggles a campaign's selection state.
+ * @param {string|number} id 
+ */
+function handleCompareToggle(id) {
+  const normId = normalizeCampaignId(id);
+  if (!normId) return;
+
+  const currentIds = getSelectedCampaignIds();
+  const exists = currentIds.includes(normId);
+
+  if (exists) {
+    setSelectedCampaignIds(currentIds.filter(item => item !== normId));
+  } else {
+    if (currentIds.length >= 3) {
+      const isArabic = document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl';
+      const msg = isArabic 
+        ? 'الحد الأقصى للمقارنة هو 3 حملات'
+        : 'Maximum 3 campaigns allowed for comparison';
+      alert(msg);
+      // Revert any matching checkboxes
+      syncCompareUI(currentIds);
       return;
     }
-    if (!ids.includes(id)) {
-      ids.push(id);
-    }
-  } else {
-    ids = ids.filter(item => item !== id);
+    setSelectedCampaignIds([...currentIds, normId]);
   }
-
-  saveCompareIds(ids);
 }
 
-function initCompareTray() {
-  const ids = getStoredCompareIds();
+/**
+ * Centralized UI synchronization function.
+ * Updates all checkboxes, counter badges, floating tray, and launch button.
+ * @param {string[]} [activeIds]
+ */
+function syncCompareUI(activeIds) {
+  const ids = Array.isArray(activeIds) ? activeIds : getSelectedCampaignIds();
+  const idSet = new Set(ids);
 
-  // Check matching boxes on page
-  ids.forEach(id => {
-    const chk = document.getElementById(`compare-chk-${id}`);
-    if (chk) chk.checked = true;
+  // 1. Synchronize all campaign card checkboxes on the page
+  const checkboxes = document.querySelectorAll('.compare-checkbox');
+  checkboxes.forEach(chk => {
+    const chkId = normalizeCampaignId(chk.dataset.campaignId || chk.value || chk.id.replace('compare-chk-', ''));
+    if (chkId) {
+      chk.checked = idSet.has(chkId);
+    }
   });
 
-  updateCompareTrayUI(ids);
-
-  // Clear button
-  const clearBtn = document.getElementById('compare-clear-btn');
-  if (clearBtn) {
-    clearBtn.addEventListener('click', () => {
-      saveCompareIds([]);
-      document.querySelectorAll('.compare-checkbox').forEach(c => c.checked = false);
-    });
-  }
-}
-
-function updateCompareTrayUI(ids) {
+  // 2. Synchronize tray, badge, and launch button
   const tray = document.getElementById('compare-tray');
   const badge = document.getElementById('compare-count-badge');
   const launchBtn = document.getElementById('compare-launch-btn');
 
   if (!tray || !badge || !launchBtn) return;
 
-  if (ids.length > 0) {
-    tray.style.display = 'block';
-    badge.textContent = ids.length;
+  // Suppress floating compare tray on Compare page itself
+  if (document.body.classList.contains('page-compare') || document.querySelector('.compare-page-container')) {
+    tray.style.display = 'none';
+    return;
+  }
 
-    if (ids.length >= 2) {
-      launchBtn.classList.remove('disabled');
-      launchBtn.removeAttribute('aria-disabled');
-      launchBtn.href = `${window.location.origin}/website/compare/index.php?ids=${ids.join(',')}`;
+  const count = ids.length;
+  badge.textContent = String(count);
+
+  // Update launch button text according to locale template
+  const isArabic = document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl';
+  const labelTemplate = launchBtn.getAttribute('data-label-template');
+  let launchLabel = '';
+  if (labelTemplate && labelTemplate.includes(':count')) {
+    launchLabel = labelTemplate.replace(':count', String(count));
+  } else {
+    launchLabel = isArabic ? `قارن الحملات (${count})` : `Compare Campaigns (${count})`;
+  }
+  launchBtn.textContent = launchLabel;
+
+  if (count > 0) {
+    tray.style.display = 'block';
+
+    if (count >= 2) {
+      const compareBase = (window.HajjkConfig && window.HajjkConfig.compareUrl) 
+        || launchBtn.getAttribute('data-compare-url');
+
+      if (compareBase) {
+        launchBtn.classList.remove('disabled');
+        launchBtn.removeAttribute('aria-disabled');
+        launchBtn.href = `${compareBase}?ids=${ids.join(',')}`;
+      } else {
+        launchBtn.classList.add('disabled');
+        launchBtn.setAttribute('aria-disabled', 'true');
+        launchBtn.removeAttribute('href');
+        console.warn('Hajjk Compare: Authoritative compare URL configuration not found.');
+      }
     } else {
+      // 1 item selected: tray visible to prompt user for 2nd campaign, but launch disabled
       launchBtn.classList.add('disabled');
       launchBtn.setAttribute('aria-disabled', 'true');
       launchBtn.removeAttribute('href');
     }
   } else {
     tray.style.display = 'none';
+    launchBtn.classList.add('disabled');
+    launchBtn.setAttribute('aria-disabled', 'true');
+    launchBtn.removeAttribute('href');
   }
 }
 
+// Backwards-compatible alias
+function updateCompareTrayUI(ids) {
+  syncCompareUI(ids);
+}
+
+/**
+ * Initializes compare state, delegated event listeners, and UI sync.
+ */
+function initCompareTray() {
+  // 1. Initial UI synchronization
+  syncCompareUI();
+
+  // 2. Global delegated change listener for compare checkboxes
+  // Avoid duplicate registration if called multiple times
+  if (!window._hajjkCompareDelegated) {
+    window._hajjkCompareDelegated = true;
+
+    document.addEventListener('change', (e) => {
+      const target = e.target;
+      if (target && target.classList && target.classList.contains('compare-checkbox')) {
+        const id = target.dataset.campaignId || target.value || target.id.replace('compare-chk-', '');
+        const normId = normalizeCampaignId(id);
+        if (!normId) return;
+
+        const currentIds = getSelectedCampaignIds();
+        if (target.checked) {
+          if (currentIds.length >= 3) {
+            const isArabic = document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl';
+            alert(isArabic ? 'الحد الأقصى للمقارنة هو 3 حملات' : 'Maximum 3 campaigns allowed for comparison');
+            target.checked = false;
+            return;
+          }
+          if (!currentIds.includes(normId)) {
+            setSelectedCampaignIds([...currentIds, normId]);
+          }
+        } else {
+          setSelectedCampaignIds(currentIds.filter(item => item !== normId));
+        }
+      }
+    });
+
+    // 3. Clear button handler
+    const clearBtn = document.getElementById('compare-clear-btn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        clearAllCompare();
+      });
+    }
+
+    // 4. Cross-tab storage synchronization
+    window.addEventListener('storage', (e) => {
+      if (e.key === COMPARE_STORAGE_KEY || e.key === COMPARE_LEGACY_KEY) {
+        syncCompareUI();
+      }
+    });
+  }
+}
+
+/**
+ * Removes a single campaign from comparison by ID.
+ * @param {string|number} id 
+ */
 function handleCompareRemove(id) {
   try {
-    let ids = getStoredCompareIds();
-    ids = ids.filter(item => Number(item) !== Number(id));
-    saveCompareIds(ids);
+    const normId = normalizeCampaignId(id);
+    if (!normId) return;
+    const current = getSelectedCampaignIds();
+    setSelectedCampaignIds(current.filter(item => item !== normId));
   } catch (e) {}
 }
 
+/**
+ * Resets comparison selection completely.
+ */
 function clearAllCompare() {
   try {
-    saveCompareIds([]);
-    document.querySelectorAll('.compare-checkbox').forEach(c => c.checked = false);
+    setSelectedCampaignIds([]);
   } catch (e) {}
 }
+
+/* ==========================================================================
+   Pilgrim Public Header Dropdowns & Favorite Toggle Controller
+   ========================================================================== */
+document.addEventListener('DOMContentLoaded', function () {
+  // 1. Header Dropdown Controllers (Account & Notifications)
+  const notifToggle = document.getElementById('public-notifications-toggle');
+  const notifDropdown = document.getElementById('public-notifications-dropdown');
+  const accountToggle = document.getElementById('public-account-toggle');
+  const accountDropdown = document.getElementById('public-account-dropdown');
+
+  function closeAllPublicDropdowns() {
+    if (notifDropdown) {
+      notifDropdown.classList.remove('is-open');
+      notifDropdown.style.display = 'none';
+      if (notifToggle) notifToggle.setAttribute('aria-expanded', 'false');
+    }
+    if (accountDropdown) {
+      accountDropdown.classList.remove('is-open');
+      accountDropdown.style.display = 'none';
+      if (accountToggle) accountToggle.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  window.closeAllPublicDropdowns = closeAllPublicDropdowns;
+
+  if (notifToggle && notifDropdown) {
+    notifToggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const isOpen = notifDropdown.classList.contains('is-open') || notifDropdown.style.display === 'block';
+      closeAllPublicDropdowns();
+      if (!isOpen) {
+        notifDropdown.classList.add('is-open');
+        notifDropdown.style.display = 'block';
+        notifToggle.setAttribute('aria-expanded', 'true');
+      }
+    });
+  }
+
+  if (accountToggle && accountDropdown) {
+    accountToggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const isOpen = accountDropdown.classList.contains('is-open') || accountDropdown.style.display === 'block';
+      closeAllPublicDropdowns();
+      if (!isOpen) {
+        accountDropdown.classList.add('is-open');
+        accountDropdown.style.display = 'block';
+        accountToggle.setAttribute('aria-expanded', 'true');
+      }
+    });
+  }
+
+  // Prevent dropdown menu clicks from bubbling and closing
+  if (notifDropdown) {
+    notifDropdown.addEventListener('click', function (e) {
+      e.stopPropagation();
+    });
+  }
+  if (accountDropdown) {
+    accountDropdown.addEventListener('click', function (e) {
+      e.stopPropagation();
+    });
+  }
+
+  // Close on outside click
+  document.addEventListener('click', function () {
+    closeAllPublicDropdowns();
+  });
+
+  // Close on Escape key
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      closeAllPublicDropdowns();
+    }
+  });
+
+  // 2. Favorite Toggle Action Handler (AJAX with fallback)
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest('.card-favorite-btn, .card-favorite-btn-detail');
+    if (!btn) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const campaignId = btn.getAttribute('data-campaign-id');
+    const csrfToken = btn.getAttribute('data-csrf') || (document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').getAttribute('content') : '');
+
+    if (!campaignId) return;
+
+    const baseUrl = (window.HajjkConfig && window.HajjkConfig.baseUrl) ? window.HajjkConfig.baseUrl : '/hajj-services-platform/';
+    const toggleUrl = baseUrl.replace(/\/+$/, '') + '/website/favorites/toggle.php';
+
+    btn.disabled = true;
+
+    const formData = new FormData();
+    formData.append('campaign_id', campaignId);
+    formData.append('_csrf_token', csrfToken);
+
+    fetch(toggleUrl, {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+    .then(function (res) {
+      if (res.status === 401) {
+        return res.json().then(function (data) {
+          if (data && data.login_url) {
+            window.location.href = data.login_url;
+          } else {
+            window.location.href = baseUrl.replace(/\/+$/, '') + '/website/auth/login.php';
+          }
+        });
+      }
+      return res.json();
+    })
+    .then(function (data) {
+      btn.disabled = false;
+      if (!data) return;
+
+      if (data.success) {
+        const isFav = !!data.is_favorite;
+        // Update all buttons for this campaign ID
+        document.querySelectorAll('[data-campaign-id="' + campaignId + '"].card-favorite-btn, [data-campaign-id="' + campaignId + '"].card-favorite-btn-detail').forEach(function (b) {
+          if (isFav) {
+            b.classList.add('is-favorited');
+            b.setAttribute('title', 'إزالة من المفضلة');
+            b.setAttribute('aria-label', 'إزالة من المفضلة');
+            const textSpan = b.querySelector('.fav-btn-text');
+            if (textSpan) textSpan.textContent = 'محفوظة في المفضلة';
+          } else {
+            b.classList.remove('is-favorited');
+            b.setAttribute('title', 'إضافة إلى المفضلة');
+            b.setAttribute('aria-label', 'إضافة إلى المفضلة');
+            const textSpan = b.querySelector('.fav-btn-text');
+            if (textSpan) textSpan.textContent = 'حفظ في المفضلة';
+          }
+        });
+
+        // Update header favorite badge
+        const favBadge = document.getElementById('header-fav-badge');
+        if (typeof data.total_count !== 'undefined') {
+          if (data.total_count > 0) {
+            if (favBadge) {
+              favBadge.textContent = data.total_count > 99 ? '99+' : data.total_count;
+              favBadge.style.display = '';
+            }
+          } else {
+            if (favBadge) {
+              favBadge.style.display = 'none';
+            }
+          }
+        }
+      } else if (data.error) {
+        alert(data.error);
+      }
+    })
+    .catch(function (err) {
+      btn.disabled = false;
+      console.error('Favorite toggle error:', err);
+    });
+  });
+});

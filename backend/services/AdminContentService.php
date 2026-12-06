@@ -89,12 +89,14 @@ class AdminContentService extends BaseService
         ];
 
         // Ensure upload directory exists
-        $uploadDir = dirname(__DIR__, 2) . '/website/uploads/site';
+        $uploadDir = function_exists('web_root_path')
+            ? web_root_path('uploads/site')
+            : (dirname(__DIR__, 2) . '/website/uploads/site');
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
         }
 
-        // 1. Process Logo Upload
+        // 1. Process Logo Upload (Up to 2MB)
         if (!empty($files['logo_file']['name']) && ($files['logo_file']['error'] ?? 1) === UPLOAD_ERR_OK) {
             $logoUpload = $this->handleAssetUpload($files['logo_file'], $uploadDir, 'logo', ['png', 'jpg', 'jpeg', 'webp'], 2097152);
             if (!$logoUpload['success']) {
@@ -103,18 +105,18 @@ class AdminContentService extends BaseService
             $brandingData['platform_logo_url'] = $logoUpload['relative_path'];
         }
 
-        // 2. Process Compact Icon Upload
+        // 2. Process Compact Icon Upload (Up to 2MB for 512x512 PNG/WebP)
         if (!empty($files['icon_file']['name']) && ($files['icon_file']['error'] ?? 1) === UPLOAD_ERR_OK) {
-            $iconUpload = $this->handleAssetUpload($files['icon_file'], $uploadDir, 'icon', ['png', 'jpg', 'jpeg', 'webp'], 1048576);
+            $iconUpload = $this->handleAssetUpload($files['icon_file'], $uploadDir, 'icon', ['png', 'jpg', 'jpeg', 'webp'], 2097152);
             if (!$iconUpload['success']) {
                 return ['success' => false, 'message' => 'خطأ في رفع أيقونة الهوية: ' . $iconUpload['error']];
             }
             $brandingData['platform_icon_url'] = $iconUpload['relative_path'];
         }
 
-        // 3. Process Favicon Upload
+        // 3. Process Favicon Upload (Up to 2MB for multi-resolution ICO/PNG/WebP)
         if (!empty($files['favicon_file']['name']) && ($files['favicon_file']['error'] ?? 1) === UPLOAD_ERR_OK) {
-            $faviconUpload = $this->handleAssetUpload($files['favicon_file'], $uploadDir, 'favicon', ['ico', 'png', 'webp'], 524288);
+            $faviconUpload = $this->handleAssetUpload($files['favicon_file'], $uploadDir, 'favicon', ['ico', 'png', 'webp'], 2097152);
             if (!$faviconUpload['success']) {
                 return ['success' => false, 'message' => 'خطأ في رفع أيقونة المتصفح: ' . $faviconUpload['error']];
             }
@@ -128,6 +130,66 @@ class AdminContentService extends BaseService
         }
 
         return ['success' => false, 'message' => 'حدث خطأ أثناء حفظ الإعدادات في قاعدة البيانات / Failed to save settings'];
+    }
+
+    /**
+     * Remove a specific branding asset setting and safely delete its uploaded file.
+     * Strictly whitelisted to platform_logo_url, platform_icon_url, or platform_favicon_url.
+     *
+     * @param string $assetKey
+     * @param int $adminUserId
+     * @param string|null $ipAddress
+     * @param string|null $userAgent
+     * @return array{success: bool, message: string, asset_key?: string}
+     */
+    public function removeBrandingAsset(
+        string $assetKey,
+        int $adminUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): array {
+        $allowedAssets = [
+            'platform_logo_url',
+            'platform_icon_url',
+            'platform_favicon_url',
+        ];
+
+        if (!in_array($assetKey, $allowedAssets, true)) {
+            return [
+                'success' => false,
+                'message' => 'أصل الهوية غير صالح / Invalid branding asset specified',
+            ];
+        }
+
+        $branding = $this->repository->getBrandingSettings();
+        $oldPath = $branding[$assetKey] ?? null;
+
+        $saved = $this->repository->saveBrandingSettings(
+            [$assetKey => null],
+            $adminUserId,
+            $ipAddress,
+            $userAgent
+        );
+
+        if (!$saved) {
+            return [
+                'success' => false,
+                'message' => 'حدث خطأ أثناء حذف أصل الهوية من قاعدة البيانات / Failed to remove branding asset',
+            ];
+        }
+
+        if (is_string($oldPath) && str_starts_with($oldPath, 'website/uploads/site/') && !str_contains($oldPath, '..')) {
+            $fullPath = dirname(__DIR__, 2) . '/' . ltrim($oldPath, '/');
+            if (is_file($fullPath)) {
+                @unlink($fullPath);
+            }
+        }
+
+        return [
+            'success'   => true,
+            'message'   => 'تم حذف أصل الهوية بنجاح / Branding asset removed successfully',
+            'asset_key' => $assetKey,
+        ];
     }
 
     /**
@@ -181,7 +243,9 @@ class AdminContentService extends BaseService
         ];
 
         // Handle Image Upload if provided
-        $uploadDir = dirname(__DIR__, 2) . '/website/uploads/site';
+        $uploadDir = function_exists('web_root_path')
+            ? web_root_path('uploads/site')
+            : (dirname(__DIR__, 2) . '/website/uploads/site');
         if (!empty($files['image_file']['name']) && ($files['image_file']['error'] ?? 1) === UPLOAD_ERR_OK) {
             $imgUpload = $this->handleAssetUpload($files['image_file'], $uploadDir, 'hero_slide', ['jpg', 'jpeg', 'png', 'webp'], 5242880);
             if ($imgUpload['success']) {
@@ -274,7 +338,8 @@ class AdminContentService extends BaseService
         $size = (int)($file['size'] ?? 0);
 
         if ($size <= 0 || $size > $maxBytes) {
-            return ['success' => false, 'error' => 'حجم الملف يتجاوز الحد المسموح به / File size exceeds limit'];
+            $maxMb = round($maxBytes / 1048576, 1);
+            return ['success' => false, 'error' => 'حجم الملف يتجاوز الحد المسموح به (' . $maxMb . ' ميجابايت) / File size exceeds limit (' . $maxMb . 'MB)'];
         }
 
         $ext = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));

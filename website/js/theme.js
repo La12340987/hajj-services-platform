@@ -3,19 +3,22 @@
  * Handles Light/Dark mode toggling and persistence via localStorage
  */
 (function() {
-  const THEME_KEY = 'hajj_theme_preference';
+  const THEME_KEY = 'hajjk_theme';
+  const THEME_KEY_ALT = 'hajj_theme_preference';
   
   function getPreferredTheme() {
-    const saved = localStorage.getItem(THEME_KEY);
+    const saved = localStorage.getItem(THEME_KEY) || localStorage.getItem(THEME_KEY_ALT);
     if (saved === 'dark' || saved === 'light') {
       return saved;
     }
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    // Canonical default for Hajjk Public Website is Light Mode (Warm Cream / Off-White)
+    return 'light';
   }
 
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(THEME_KEY, theme);
+    localStorage.setItem(THEME_KEY_ALT, theme);
     
     // Update theme toggle button icon if present
     const toggleBtns = [document.getElementById('theme-toggle-btn'), document.getElementById('drawer-theme-toggle-btn')];

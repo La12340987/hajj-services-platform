@@ -180,18 +180,18 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
     </section>
 
     <!-- 3. Search & Filter Toolbar -->
-    <section class="admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
-        <form method="GET" action="<?= base_url('website/admin/compare/index.php') ?>" class="toolbar-form" role="search">
-            <div class="toolbar-main-row">
+    <section class="admin-filter-panel admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
+        <form method="GET" action="<?= base_url('website/admin/compare/index.php') ?>" class="admin-filter-form toolbar-form" role="search">
+            <div class="admin-filter-grid toolbar-main-row">
                 <!-- Search Input -->
-                <div class="toolbar-search-box">
-                    <span class="toolbar-search-icon">
+                <div class="admin-filter-search toolbar-search-box">
+                    <span class="admin-filter-search-icon toolbar-search-icon">
                         <?= icon('search', 'icon-sm') ?>
                     </span>
                     <input 
                         type="search" 
                         name="search" 
-                        class="toolbar-search-input" 
+                        class="admin-filter-search-input toolbar-search-input" 
                         value="<?= e($search) ?>" 
                         placeholder="<?= $isRtl ? 'البحث في الحملات، الشركات، رقم التصريح...' : 'Search campaigns, companies, permit number...' ?>"
                         aria-label="<?= $isRtl ? 'البحث في الحملات' : 'Search campaigns' ?>"
@@ -202,7 +202,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <!-- Filter Dropdowns Cluster -->
                 <div class="toolbar-filter-cluster">
                     <!-- Comparison Readiness Filter -->
-                    <select name="readiness" class="admin-select" aria-label="<?= $isRtl ? 'جاهزية المقارنة' : 'Comparison Readiness' ?>">
+                    <select name="readiness" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'جاهزية المقارنة' : 'Comparison Readiness' ?>">
                         <option value="all" <?= $readiness === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة حالات الجاهزية' : 'All Readiness Statuses' ?></option>
                         <option value="ready" <?= $readiness === 'ready' ? 'selected' : '' ?>><?= $isRtl ? 'جاهزة للمقارنة (5/5)' : 'Ready for Comparison (5/5)' ?></option>
                         <option value="missing_data" <?= $readiness === 'missing_data' ? 'selected' : '' ?>><?= $isRtl ? 'بيانات ناقصة (2-4)' : 'Missing Data (2-4)' ?></option>
@@ -210,7 +210,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Publication Status Filter -->
-                    <select name="status" class="admin-select" aria-label="<?= $isRtl ? 'حالة النشر' : 'Publication Status' ?>">
+                    <select name="status" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'حالة النشر' : 'Publication Status' ?>">
                         <option value="all" <?= $visibilityStatus === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة حالات النشر' : 'All Publication Statuses' ?></option>
                         <option value="published" <?= $visibilityStatus === 'published' ? 'selected' : '' ?>><?= $isRtl ? 'منشورة' : 'Published' ?></option>
                         <option value="under_review" <?= $visibilityStatus === 'under_review' ? 'selected' : '' ?>><?= $isRtl ? 'قيد المراجعة' : 'Under Review' ?></option>
@@ -221,7 +221,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Verification Status Filter -->
-                    <select name="verification" class="admin-select" aria-label="<?= $isRtl ? 'مستوى التوثيق' : 'Verification Status' ?>">
+                    <select name="verification" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'مستوى التوثيق' : 'Verification Status' ?>">
                         <option value="all" <?= $verificationSummary === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة مستويات التوثيق' : 'All Verification Levels' ?></option>
                         <option value="verified" <?= $verificationSummary === 'verified' ? 'selected' : '' ?>><?= $isRtl ? 'موثقة بالكامل' : 'Fully Verified' ?></option>
                         <option value="partially_verified" <?= $verificationSummary === 'partially_verified' ? 'selected' : '' ?>><?= $isRtl ? 'موثقة جزئياً' : 'Partially Verified' ?></option>
@@ -231,7 +231,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                     <!-- Category Filter -->
                     <?php if (!empty($categories)): ?>
-                        <select name="category" class="admin-select" aria-label="<?= $isRtl ? 'الفئة' : 'Category' ?>">
+                        <select name="category" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الفئة' : 'Category' ?>">
                             <option value="all" <?= $categoryId === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة الفئات' : 'All Categories' ?></option>
                             <?php foreach ($categories as $cat): ?>
                                 <option value="<?= (int)$cat['id'] ?>" <?= (string)$categoryId === (string)$cat['id'] ? 'selected' : '' ?>>
@@ -241,19 +241,20 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         </select>
                     <?php endif; ?>
 
-                    <!-- Filter Submit Button -->
-                    <button type="submit" class="admin-btn admin-btn-gold">
-                        <?= icon('filter', 'icon-xs') ?>
-                        <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
-                    </button>
+                    <!-- Action Buttons -->
+                    <div class="admin-filter-actions">
+                        <button type="submit" class="admin-btn admin-btn-gold admin-filter-submit">
+                            <?= icon('filter', 'icon-xs') ?>
+                            <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
+                        </button>
 
-                    <!-- Reset Filter Button -->
-                    <?php if ($hasActiveFilters): ?>
-                        <a href="<?= base_url('website/admin/compare/index.php') ?>" class="admin-btn admin-btn-outline" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
-                            <?= icon('refresh', 'icon-xs') ?>
-                            <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
-                        </a>
-                    <?php endif; ?>
+                        <?php if ($hasActiveFilters): ?>
+                            <a href="<?= base_url('website/admin/compare/index.php') ?>" class="admin-btn admin-btn-outline admin-filter-reset" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
+                                <?= icon('refresh', 'icon-xs') ?>
+                                <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </form>
@@ -436,16 +437,14 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                     </td>
 
                                     <!-- Row Actions -->
-                                    <td>
-                                        <div style="display: flex; align-items: center; gap: 0.4rem;">
-                                            <a href="<?= base_url('website/admin/campaigns/index.php?search=' . urlencode($camp['permit_number'] ?: $camp['campaign_name_ar'])) ?>" class="admin-btn admin-btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.78rem;" title="<?= $isRtl ? 'عرض الحملة في إدارة الحملات' : 'View in Campaign Management' ?>">
+                                    <td style="text-align: center;">
+                                        <div class="admin-table-actions">
+                                            <a href="<?= base_url('website/admin/campaigns/index.php?search=' . urlencode($camp['permit_number'] ?: $camp['campaign_name_ar'])) ?>" class="admin-action-icon-btn admin-action-view" title="<?= $isRtl ? 'عرض الحملة في إدارة الحملات' : 'View in Campaign Management' ?>" aria-label="<?= $isRtl ? 'عرض الحملة في إدارة الحملات' : 'View in Campaign Management' ?>">
                                                 <?= icon('eye', 'icon-xs') ?>
-                                                <span><?= $isRtl ? 'الحملة' : 'Campaign' ?></span>
                                             </a>
                                             <?php if ($isPublished): ?>
-                                                <a href="<?= base_url('website/compare/index.php?ids=' . (int)$camp['id']) ?>" class="admin-btn admin-btn-outline" style="padding: 0.35rem 0.65rem; font-size: 0.78rem;" target="_blank" title="<?= $isRtl ? 'معاينة في أداة المقارنة العامة' : 'Preview in Public Compare' ?>">
+                                                <a href="<?= base_url('website/compare/index.php?ids=' . (int)$camp['id']) ?>" class="admin-action-icon-btn admin-action-review" target="_blank" rel="noopener" title="<?= $isRtl ? 'معاينة في أداة المقارنة العامة' : 'Preview in Public Compare' ?>" aria-label="<?= $isRtl ? 'معاينة في أداة المقارنة العامة' : 'Preview in Public Compare' ?>">
                                                     <?= icon('scale', 'icon-xs') ?>
-                                                    <span><?= $isRtl ? 'مقارنة' : 'Compare' ?></span>
                                                 </a>
                                             <?php endif; ?>
                                         </div>

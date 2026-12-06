@@ -52,4 +52,47 @@ class AdminAccommodationService extends BaseService
     {
         return $this->repository->findById($id);
     }
+
+    /**
+     * Create accommodation record with optional image upload.
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $files
+     * @param int $adminUserId
+     * @param string|null $ipAddress
+     * @param string|null $userAgent
+     * @return array{success: bool, message?: string, id?: int}
+     */
+    public function createAccommodation(
+        array $input,
+        array $files,
+        int $adminUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): array {
+        $result = $this->repository->createAccommodation($input, $adminUserId, $ipAddress, $userAgent);
+        if (!$result['success'] || empty($result['id'])) {
+            return $result;
+        }
+
+        $housingId = (int)$result['id'];
+        $campaignId = (int)$result['campaign_id'];
+
+        if (isset($files['housing_image']) && is_array($files['housing_image']) && ($files['housing_image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            require_once dirname(__DIR__) . '/services/MediaService.php';
+            $mediaService = new MediaService();
+            $mediaService->handleUpload(
+                $campaignId,
+                'campaign_housing',
+                $housingId,
+                'housing',
+                $files['housing_image'],
+                ['alt_ar' => 'صورة السكن - ' . ($input['accommodation_name'] ?? '')],
+                $adminUserId,
+                false
+            );
+        }
+
+        return $result;
+    }
 }

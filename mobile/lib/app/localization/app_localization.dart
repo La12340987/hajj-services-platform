@@ -38,11 +38,48 @@ class AppLocalization {
   /// Check whether translations are loaded in this instance
   bool get hasTranslations => _translations.isNotEmpty;
 
+  /// Authoritative fallback dictionary for critical navigation and baseline keys
+  static const Map<String, Map<String, String>> _fallbackTranslations = {
+    'ar': {
+      'home.empty_featured_title': 'لا توجد حملات مميزة حاليًا',
+      'home.empty_featured_desc': 'ستظهر هنا الحملات الموثقة والمميزة عند توفرها.',
+      'navigation.compare': 'المقارنة',
+      'bottom_nav.compare': 'المقارنة',
+      'bottom_nav.home': 'الرئيسية',
+      'bottom_nav.campaigns': 'الحملات',
+      'bottom_nav.favorites': 'المفضلة',
+      'bottom_nav.account': 'الحساب',
+      'common.loading': 'جاري التحميل...',
+      'common.retry': 'إعادة المحاولة',
+      'common.back': 'رجوع',
+    },
+    'en': {
+      'home.empty_featured_title': 'No featured campaigns available',
+      'home.empty_featured_desc': 'Verified featured campaigns will appear here when available.',
+      'navigation.compare': 'Compare',
+      'bottom_nav.compare': 'Compare',
+      'bottom_nav.home': 'Home',
+      'bottom_nav.campaigns': 'Campaigns',
+      'bottom_nav.favorites': 'Favorites',
+      'bottom_nav.account': 'Account',
+      'common.loading': 'Loading...',
+      'common.retry': 'Retry',
+      'common.back': 'Back',
+    },
+  };
+
   /// Translate a canonical backend dot-notation key (e.g. 'welcome.start_exploring')
   String translate(String key, [Map<String, String>? params]) {
-    String? value = _translations[key];
+    String? value = _translations[key] ?? _fallbackTranslations[locale.languageCode]?[key];
 
-    // If key not found in loaded translations, return the key as technical identifier
+    if (value == null) {
+      assert(() {
+        debugPrint('[AppLocalization] Warning: unmapped localization key: "$key" for locale: ${locale.languageCode}');
+        return true;
+      }());
+    }
+
+    // If key not found in loaded translations or fallback, return the key as technical identifier
     String result = value ?? key;
 
     // Parameter interpolation supporting both {param} and :param (PHP format)
@@ -89,6 +126,8 @@ extension LocalizationExtension on BuildContext {
   String t(String key, [Map<String, String>? params]) {
     return AppLocalization.of(this)?.translate(key, params) ?? key;
   }
+
+  String get languageCode => AppLocalization.of(this)?.locale.languageCode ?? 'ar';
 
   bool get isRtl => AppLocalization.of(this)?.isRtl ?? true;
 }

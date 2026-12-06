@@ -543,7 +543,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
             <?php if (!empty($auditLogs)): ?>
                 <div style="overflow-x: auto; flex: 1;">
-                    <table class="admin-data-table" style="width: 100%; font-size: 0.84rem;">
+                    <table class="admin-table admin-data-table" style="width: 100%;">
                         <thead>
                             <tr>
                                 <th style="padding: 0.5rem 0.65rem;"><?= $isRtl ? 'الوقت' : 'Time' ?></th>

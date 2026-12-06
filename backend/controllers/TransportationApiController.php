@@ -21,8 +21,9 @@ class TransportationApiController
     {
         $filters = [
             'campaign_id' => $request->getQuery('campaign_id'),
-            'transport_mode_id' => $request->getQuery('mode_id'),
-            'route_type' => $request->getQuery('route_type')
+            'transport_mode_id' => $request->getQuery('mode_id') ?? $request->getQuery('transport_mode_id'),
+            'route_type' => $request->getQuery('route_type'),
+            'q' => $request->getQuery('q') ?? $request->getQuery('search'),
         ];
         $filters = array_filter($filters, fn($v) => $v !== null && $v !== '');
 
@@ -38,7 +39,9 @@ class TransportationApiController
             'pagination' => $result['pagination'],
             'meta' => [
                 'locale' => I18n::getLocale(),
-                'timestamp' => date('c')
+                'timestamp' => date('c'),
+                'modes' => $this->transportRepo->getModes(),
+                'route_types' => $this->transportRepo->getRouteTypes(),
             ]
         ]);
     }

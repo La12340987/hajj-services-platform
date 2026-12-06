@@ -90,6 +90,26 @@ class UserRepository extends BaseRepository
         return (int)$stmt->fetchColumn() > 0;
     }
 
+    /**
+     * Check if a national ID / Iqama is already registered
+     */
+    public function nationalIdExists(string $nationalId, ?int $excludeUserId = null): bool
+    {
+        $clean = trim($nationalId);
+        if ($clean === '') {
+            return false;
+        }
+        $sql = "SELECT COUNT(*) FROM users WHERE national_id = :national_id";
+        $params = ['national_id' => $clean];
+        if ($excludeUserId !== null) {
+            $sql .= " AND id != :exclude_id";
+            $params['exclude_id'] = $excludeUserId;
+        }
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return (int)$stmt->fetchColumn() > 0;
+    }
+
     private static ?bool $hasApprovalStatusColumn = null;
 
     /**
@@ -171,21 +191,31 @@ class UserRepository extends BaseRepository
     /**
      * Update user personal information (self-service profile edit)
      */
-    public function updateProfile(int $userId, string $fullName, string $email, string $phone): bool
-    {
+    public function updateProfile(
+        int $userId,
+        string $fullName,
+        string $email,
+        string $phone,
+        ?string $nationality = null,
+        ?string $nationalId = null
+    ): bool {
         $stmt = $this->db->prepare("
             UPDATE users
             SET full_name = :full_name,
                 email = :email,
                 phone = :phone,
+                nationality = :nationality,
+                national_id = :national_id,
                 updated_at = NOW()
             WHERE id = :id
         ");
         return $stmt->execute([
-            'full_name' => trim($fullName),
-            'email'     => strtolower(trim($email)),
-            'phone'     => trim($phone),
-            'id'        => $userId
+            'full_name'   => trim($fullName),
+            'email'       => strtolower(trim($email)),
+            'phone'       => trim($phone),
+            'nationality' => $nationality !== null ? trim($nationality) : null,
+            'national_id' => $nationalId !== null && trim($nationalId) !== '' ? trim($nationalId) : null,
+            'id'          => $userId
         ]);
     }
 
@@ -303,7 +333,8 @@ class UserRepository extends BaseRepository
     public function findPasswordResetToken(string $email): ?array
     {
         $stmt = $this->db->prepare("
-            SELECT * FROM password_reset_tokens
+            SELECT email, token, created_at, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_seconds
+            FROM password_reset_tokens
             WHERE LOWER(email) = LOWER(:email)
             LIMIT 1
         ");

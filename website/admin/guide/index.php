@@ -149,18 +149,18 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
     </section>
 
     <!-- 3. Search & Filter Toolbar -->
-    <section class="admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
-        <form method="GET" action="<?= base_url('website/admin/guide/index.php') ?>" class="toolbar-form" role="search">
-            <div class="toolbar-main-row">
+    <section class="admin-filter-panel admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
+        <form method="GET" action="<?= base_url('website/admin/guide/index.php') ?>" class="admin-filter-form toolbar-form" role="search">
+            <div class="admin-filter-grid toolbar-main-row">
                 <!-- Search Input -->
-                <div class="toolbar-search-box">
-                    <span class="toolbar-search-icon">
+                <div class="admin-filter-search toolbar-search-box">
+                    <span class="admin-filter-search-icon toolbar-search-icon">
                         <?= icon('search', 'icon-sm') ?>
                     </span>
                     <input 
                         type="search" 
                         name="search" 
-                        class="toolbar-search-input" 
+                        class="admin-filter-search-input toolbar-search-input" 
                         value="<?= htmlspecialchars($search) ?>" 
                         placeholder="<?= $isRtl ? 'البحث في العناوين، الأقسام، الأسئلة الشائعة...' : 'Search titles, sections, FAQs...' ?>" 
                         aria-label="<?= $isRtl ? 'البحث في محتوى الدليل' : 'Search guide content' ?>"
@@ -171,7 +171,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <!-- Filter Dropdowns Cluster -->
                 <div class="toolbar-filter-cluster">
                     <!-- Section / Category Filter -->
-                    <select name="section" class="admin-select" aria-label="<?= $isRtl ? 'القسم' : 'Section' ?>">
+                    <select name="section" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'القسم' : 'Section' ?>">
                         <option value="all"><?= $isRtl ? 'كافة الأقسام' : 'All Sections' ?></option>
                         <?php foreach ($sections as $sec): ?>
                             <?php $secVal = $sec['slug'] ?? $sec['id']; ?>
@@ -182,7 +182,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Content Type Filter -->
-                    <select name="type" class="admin-select" aria-label="<?= $isRtl ? 'نوع المحتوى' : 'Content Type' ?>">
+                    <select name="type" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'نوع المحتوى' : 'Content Type' ?>">
                         <option value="all"><?= $isRtl ? 'كافة أنواع المحتوى' : 'All Content Types' ?></option>
                         <?php foreach (AdminGuideService::ALLOWED_TYPES as $tKey => $tMeta): ?>
                             <option value="<?= $tKey ?>" <?= $type === $tKey ? 'selected' : '' ?>>
@@ -192,7 +192,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Publication Status Filter -->
-                    <select name="status" class="admin-select" aria-label="<?= $isRtl ? 'حالة النشر' : 'Publication Status' ?>">
+                    <select name="status" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'حالة النشر' : 'Publication Status' ?>">
                         <option value="all"><?= $isRtl ? 'كافة الحالات' : 'All Statuses' ?></option>
                         <option value="published" <?= $status === 'published' ? 'selected' : '' ?>><?= $isRtl ? 'منشور معتمد' : 'Published' ?></option>
                         <option value="draft" <?= $status === 'draft' ? 'selected' : '' ?>><?= $isRtl ? 'مسودة' : 'Draft' ?></option>
@@ -200,17 +200,19 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Action Buttons -->
-                    <button type="submit" class="admin-btn admin-btn-emerald">
-                        <?= icon('filter', 'icon-xs') ?>
-                        <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
-                    </button>
+                    <div class="admin-filter-actions">
+                        <button type="submit" class="admin-btn admin-btn-emerald admin-filter-submit">
+                            <?= icon('filter', 'icon-xs') ?>
+                            <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
+                        </button>
 
-                    <?php if ($hasActiveFilters): ?>
-                        <a href="<?= base_url('website/admin/guide/index.php') ?>" class="admin-btn admin-btn-outline" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset Filters' ?>">
-                            <?= icon('refresh', 'icon-xs') ?>
-                            <span><?= $isRtl ? 'إلغاء' : 'Reset' ?></span>
-                        </a>
-                    <?php endif; ?>
+                        <?php if ($hasActiveFilters): ?>
+                            <a href="<?= base_url('website/admin/guide/index.php') ?>" class="admin-btn admin-btn-outline admin-filter-reset" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset Filters' ?>">
+                                <?= icon('refresh', 'icon-xs') ?>
+                                <span><?= $isRtl ? 'إلغاء' : 'Reset' ?></span>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </form>

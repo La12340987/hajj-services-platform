@@ -1,15 +1,84 @@
 <?php
 declare(strict_types=1);
 
+function project_root_path(string $subpath = ''): string
+{
+    $root = dirname(__DIR__, 2);
+    return $subpath === '' ? $root : $root . '/' . ltrim($subpath, '/\\');
+}
+
+function web_root_path(string $subpath = ''): string
+{
+    $configured = getenv('APP_PUBLIC_DIR');
+    if ($configured !== false && trim($configured) !== '') {
+        $base = rtrim(str_replace('\\', '/', trim($configured)), '/');
+    } else {
+        $root = dirname(__DIR__, 2);
+        $base = is_dir($root . '/public_html') ? ($root . '/public_html') : ($root . '/website');
+    }
+    return $subpath === '' ? $base : $base . '/' . ltrim($subpath, '/\\');
+}
+
+function is_https_request(): bool
+{
+    if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') {
+        return true;
+    }
+    if ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443) {
+        return true;
+    }
+    if (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') {
+        return true;
+    }
+    if (strtolower((string)($_SERVER['HTTP_X_FORWARDED_SSL'] ?? '')) === 'on') {
+        return true;
+    }
+    $appEnv = getenv('APP_ENV') ?: 'local';
+    $appUrl = getenv('APP_URL') ?: '';
+    return ($appEnv === 'production' && str_starts_with(strtolower($appUrl), 'https://'));
+}
+
+function is_root_web_deployment(): bool
+{
+    $mode = strtolower((string)(getenv('APP_WEB_ROOT_MODE') ?: ''));
+    if ($mode === 'root') {
+        return true;
+    }
+    if ($mode === 'subfolder') {
+        return false;
+    }
+
+    if (!empty($_SERVER['HTTP_HOST'])) {
+        $script = $_SERVER['SCRIPT_NAME'] ?? '';
+        if (str_contains($script, '/hajj-services-platform') || str_contains($script, '/website/')) {
+            return false;
+        }
+        return true;
+    }
+
+    return is_dir(dirname(__DIR__, 2) . '/public_html') && (getenv('APP_ENV') ?: 'local') === 'production';
+}
+
 function base_url(string $path = ''): string
 {
     $cleanPath = ltrim($path, '/');
 
-    // Dynamically detect base in web requests to seamlessly support localhost, custom ports (e.g. :8080, :8000), and subdirectories
+    if (is_root_web_deployment()) {
+        if ($cleanPath === 'website' || $cleanPath === 'website/') {
+            $cleanPath = '';
+        } elseif (str_starts_with($cleanPath, 'website/')) {
+            $cleanPath = substr($cleanPath, 8);
+        }
+        if ($cleanPath === 'index.php') {
+            $cleanPath = '';
+        }
+    }
+
+    // Dynamically detect base in web requests to seamlessly support localhost, custom ports (e.g. :8080, :8000), subdirectories, and root domains
     if (!empty($_SERVER['HTTP_HOST'])) {
-        $protocol = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443) ? 'https' : 'http';
+        $protocol = is_https_request() ? 'https' : 'http';
         $host = $_SERVER['HTTP_HOST'];
-        
+
         $script = $_SERVER['SCRIPT_NAME'] ?? '';
         $baseDir = '';
         if (preg_match('#^(.*?)/(?:website|backend|api)/#i', $script, $matches)) {
@@ -17,9 +86,12 @@ function base_url(string $path = ''): string
         } elseif (str_contains($script, '/hajj-services-platform')) {
             $baseDir = '/hajj-services-platform';
         }
-        
+
         $base = rtrim("{$protocol}://{$host}{$baseDir}", '/');
-        return $cleanPath === '' ? $base : "{$base}/{$cleanPath}";
+        if ($cleanPath === '') {
+            return $baseDir === '' ? "{$base}/" : $base;
+        }
+        return "{$base}/{$cleanPath}";
     }
 
     $config = require dirname(__DIR__) . '/config/app.php';
@@ -29,7 +101,11 @@ function base_url(string $path = ''): string
 
 function asset_url(string $path = ''): string
 {
-    return base_url('website/' . ltrim($path, '/'));
+    $clean = ltrim($path, '/\\');
+    if (str_starts_with($clean, 'website/')) {
+        return base_url($clean);
+    }
+    return base_url('website/' . $clean);
 }
 
 function api_url(string $path = ''): string
@@ -39,7 +115,7 @@ function api_url(string $path = ''): string
 
 function current_url(): string
 {
-    $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
+    $protocol = is_https_request() ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     $uri = $_SERVER['REQUEST_URI'] ?? '/';
     return "{$protocol}://{$host}{$uri}";

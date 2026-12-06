@@ -12,7 +12,7 @@ $projectRoot = dirname(__DIR__, 2);
 
 require_once $projectRoot . '/backend/bootstrap.php';
 require_once $projectRoot . '/backend/helpers/url.php';
-require_once $projectRoot . '/website/includes/icons.php';
+require_once dirname(__DIR__) . '/includes/icons.php';
 
 use HajjPlatform\Lang\I18n;
 

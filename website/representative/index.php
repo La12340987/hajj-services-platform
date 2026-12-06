@@ -92,6 +92,269 @@ $siteTitle = $isRtl ? 'لوحة ممثل الحملات | لوحة تحكم حج
 require_once __DIR__ . '/includes/layout-start.php';
 ?>
 
+<style>
+/* Scoped Polish for Representative Dashboard Recent Campaigns Table */
+.rep-recent-table-wrap {
+    width: 100%;
+    overflow: hidden;
+    border-radius: 0 0 var(--radius-md, 10px) var(--radius-md, 10px);
+}
+
+.rep-recent-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+}
+
+.rep-recent-table th {
+    padding: 0.75rem 0.85rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--admin-text-muted, #64748b);
+    background: var(--admin-card-header-bg, rgba(0, 0, 0, 0.02));
+    border-bottom: 1px solid var(--admin-border-subtle, #e2e8f0);
+    white-space: nowrap;
+    text-align: inherit;
+}
+
+[data-theme="dark"] .rep-recent-table th {
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+}
+
+.rep-recent-table td {
+    padding: 0.65rem 0.85rem;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--admin-border-subtle, #e2e8f0);
+    box-sizing: border-box;
+}
+
+[data-theme="dark"] .rep-recent-table td {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.rep-recent-table tbody tr {
+    transition: background-color 0.15s ease;
+    height: 56px;
+}
+
+.rep-recent-table tbody tr:hover {
+    background: rgba(24, 71, 52, 0.025);
+}
+
+[data-theme="dark"] .rep-recent-table tbody tr:hover {
+    background: rgba(52, 142, 103, 0.08);
+}
+
+/* Campaign Name & Meta Column */
+.rep-camp-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.rep-camp-title {
+    color: var(--admin-text-title, #0f172a);
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+}
+
+[data-theme="dark"] .rep-camp-title {
+    color: #f8fafc;
+}
+
+.rep-camp-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.74rem;
+    color: var(--admin-text-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rep-camp-id {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.rep-camp-sep {
+    opacity: 0.6;
+}
+
+.rep-camp-company {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 150px;
+}
+
+.rep-camp-permit {
+    color: var(--admin-gold, #c5a059);
+    font-weight: 600;
+}
+
+.rep-camp-feedback {
+    margin-top: 0.35rem;
+    padding: 0.4rem 0.65rem;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    line-height: 1.4;
+}
+
+.rep-camp-feedback.is-warning {
+    background: rgba(197, 160, 89, 0.1);
+    border: 1px solid rgba(197, 160, 89, 0.25);
+    color: var(--admin-gold-dark, #9e7b35);
+}
+
+.rep-camp-feedback.is-rejected {
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.22);
+    color: #dc2626;
+}
+
+/* Season Column */
+.rep-season-text {
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--admin-text-main, #334155);
+    white-space: nowrap;
+}
+
+[data-theme="dark"] .rep-season-text {
+    color: #cbd5e1;
+}
+
+/* Status Pill */
+.rep-status-pill {
+    font-size: 0.72rem !important;
+    padding: 0.2rem 0.55rem !important;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    font-weight: 700;
+}
+
+/* Actions Row & Buttons */
+.rep-actions-toolbar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    justify-content: center;
+}
+
+.rep-recent-table .rep-action-icon-btn,
+.rep-recent-cards .rep-action-icon-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--admin-border-subtle, #cbd5e1);
+    background: var(--admin-card-bg, #ffffff);
+    color: var(--admin-text-muted, #64748b);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-decoration: none;
+    padding: 0;
+}
+
+.rep-recent-table .rep-action-icon-btn:hover,
+.rep-recent-cards .rep-action-icon-btn:hover {
+    border-color: var(--color-primary, #184734);
+    color: var(--color-primary, #184734);
+    background: rgba(24, 71, 52, 0.05);
+}
+
+.rep-recent-table .rep-action-icon-btn:focus-visible,
+.rep-recent-cards .rep-action-icon-btn:focus-visible {
+    outline: 2px solid var(--color-primary, #184734);
+    outline-offset: 1px;
+}
+
+[data-theme="dark"] .rep-recent-table .rep-action-icon-btn,
+[data-theme="dark"] .rep-recent-cards .rep-action-icon-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .rep-recent-table .rep-action-icon-btn:hover,
+[data-theme="dark"] .rep-recent-cards .rep-action-icon-btn:hover {
+    border-color: var(--color-primary-light, #348E67);
+    color: var(--color-primary-light, #348E67);
+    background: rgba(52, 142, 103, 0.15);
+}
+
+/* Mobile Responsive Cards (< 680px) */
+.rep-recent-cards {
+    display: none;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.85rem;
+}
+
+@media (max-width: 680px) {
+    .rep-recent-table-wrap {
+        display: none !important;
+    }
+    .rep-recent-cards {
+        display: flex !important;
+    }
+}
+
+.rep-recent-card-item {
+    background: var(--admin-card-bg, #ffffff);
+    border: 1px solid var(--admin-border-subtle, #e2e8f0);
+    border-radius: 8px;
+    padding: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+[data-theme="dark"] .rep-recent-card-item {
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.rep-card-row-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.rep-card-row-bottom {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--admin-border-subtle, #f1f5f9);
+    margin-top: 0.25rem;
+}
+
+[data-theme="dark"] .rep-card-row-bottom {
+    border-top-color: rgba(255, 255, 255, 0.06);
+}
+</style>
+
 <div class="admin-content-container">
     <!-- 1. Breadcrumb & Header Bar (NO HERO BANNER) -->
     <header class="admin-page-header">
@@ -195,15 +458,15 @@ require_once __DIR__ . '/includes/layout-start.php';
 
             <div class="admin-card-body" style="padding: 0;">
                 <?php if (!empty($submissions)): ?>
-                    <div class="admin-table-container">
-                        <table class="admin-table">
+                    <!-- Desktop Compact Table (visible > 680px) -->
+                    <div class="rep-recent-table-wrap">
+                        <table class="rep-recent-table">
                             <thead>
                                 <tr>
-                                    <th style="min-width: 220px;"><?= $isRtl ? 'اسم الحملة' : 'Campaign Name' ?></th>
-                                    <th class="rep-cell-center" style="min-width: 100px;"><?= $isRtl ? 'الموسم' : 'Season' ?></th>
-                                    <th class="rep-cell-center" style="min-width: 140px;"><?= $isRtl ? 'الحالة' : 'Status' ?></th>
-                                    <th class="rep-cell-center" style="min-width: 130px;"><?= $isRtl ? 'تاريخ التحديث' : 'Updated Date' ?></th>
-                                    <th class="rep-cell-actions"><?= $isRtl ? 'الإجراءات' : 'Actions' ?></th>
+                                    <th style="width: 50%;"><?= $isRtl ? 'اسم الحملة' : 'Campaign Name' ?></th>
+                                    <th style="width: 14%; text-align: center;"><?= $isRtl ? 'الموسم' : 'Season' ?></th>
+                                    <th style="width: 18%; text-align: center;"><?= $isRtl ? 'الحالة' : 'Status' ?></th>
+                                    <th style="width: 18%; text-align: center;"><?= $isRtl ? 'الإجراءات' : 'Actions' ?></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -218,11 +481,14 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         
                                         $subStatus = (string)($sub['submission_status'] ?? 'draft');
                                         $visStatus = (string)($sub['campaign_visibility'] ?? 'draft');
-                                        $updatedDate = !empty($sub['submission_updated_at']) ? date('Y-m-d', strtotime($sub['submission_updated_at'])) : date('Y-m-d', strtotime($sub['submission_created_at']));
                                         
                                         $isPublished = ($visStatus === 'published');
                                         $canSubmitForReview = ($subStatus === 'draft' || $subStatus === 'changes_requested');
                                         $canEdit = ($subStatus === 'draft' || $subStatus === 'changes_requested');
+
+                                        $realCampId = !empty($sub['real_campaign_id']) ? (int)$sub['real_campaign_id'] : 0;
+                                        $subId = (int)$sub['submission_id'];
+                                        $targetEditId = $realCampId > 0 ? $realCampId : $subId;
                                         
                                         // Status badge mapping according to canonical lifecycle
                                         $badgeClass = match($subStatus) {
@@ -243,30 +509,32 @@ require_once __DIR__ . '/includes/layout-start.php';
                                             default             => ($isPublished ? ($isRtl ? 'معتمدة / منشورة' : 'Published') : ($isRtl ? 'مسودة' : 'Draft'))
                                         };
                                     ?>
-                                    <tr id="submission-<?= (int)$sub['submission_id'] ?>">
+                                    <tr id="submission-<?= $subId ?>">
                                         <!-- Campaign Name, Company & Permit -->
                                         <td>
-                                            <div style="display: flex; flex-direction: column; gap: 0.2rem;">
-                                                <strong style="color: var(--admin-text-title); font-size: 0.94rem; line-height: 1.35;">
+                                            <div class="rep-camp-cell">
+                                                <strong class="rep-camp-title" title="<?= e($campTitle) ?>">
                                                     <?= e($campTitle) ?>
                                                 </strong>
-                                                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                                                    <span style="font-size: 0.74rem; color: var(--admin-text-muted);">ID: #<?= (int)$sub['submission_id'] ?></span>
+                                                <div class="rep-camp-meta">
+                                                    <span class="rep-camp-id">#<?= $subId ?></span>
                                                     <?php if (!empty($companyTitle)): ?>
-                                                        <span style="font-size: 0.74rem; color: var(--admin-text-muted);">• <?= e($companyTitle) ?></span>
+                                                        <span class="rep-camp-sep">•</span>
+                                                        <span class="rep-camp-company" title="<?= e($companyTitle) ?>"><?= e($companyTitle) ?></span>
                                                     <?php endif; ?>
                                                     <?php if (!empty($sub['permit_number'])): ?>
-                                                        <span style="font-size: 0.74rem; color: var(--admin-gold); font-weight: 600;">• <?= $isRtl ? 'تصريح: ' : 'Permit: ' ?><?= e($sub['permit_number']) ?></span>
+                                                        <span class="rep-camp-sep">•</span>
+                                                        <span class="rep-camp-permit"><?= $isRtl ? 'تصريح: ' : 'Permit: ' ?><?= e($sub['permit_number']) ?></span>
                                                     <?php endif; ?>
                                                 </div>
 
                                                 <!-- Administration Feedback Note (If changes requested or rejected) -->
                                                 <?php if (!empty($sub['latest_feedback_notes']) && ($subStatus === 'changes_requested' || $subStatus === 'rejected')): ?>
-                                                    <div style="margin-top: 0.5rem; background: <?= $subStatus === 'rejected' ? 'rgba(239, 68, 68, 0.08)' : 'rgba(197, 160, 89, 0.12)' ?>; border: 1px solid <?= $subStatus === 'rejected' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(197, 160, 89, 0.25)' ?>; padding: 0.5rem 0.75rem; border-radius: 8px;">
-                                                        <span style="display: block; font-size: 0.76rem; font-weight: 700; color: <?= $subStatus === 'rejected' ? '#DC2626' : 'var(--admin-gold)' ?>;">
+                                                    <div class="rep-camp-feedback <?= $subStatus === 'rejected' ? 'is-rejected' : 'is-warning' ?>">
+                                                        <span style="display: block; font-weight: 700;">
                                                             <?= $isRtl ? 'ملاحظات إدارة التدقيق:' : 'Audit Feedback:' ?>
                                                         </span>
-                                                        <p style="margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--admin-text-main); line-height: 1.45;">
+                                                        <p style="margin: 0.15rem 0 0; line-height: 1.45;">
                                                             <?= nl2br(e($sub['latest_feedback_notes'])) ?>
                                                         </p>
                                                     </div>
@@ -275,53 +543,48 @@ require_once __DIR__ . '/includes/layout-start.php';
                                         </td>
 
                                         <!-- Season -->
-                                        <td class="rep-cell-center">
-                                            <span style="font-size: 0.86rem; font-variant-numeric: tabular-nums; font-weight: 600;">
+                                        <td style="text-align: center;">
+                                            <span class="rep-season-text">
                                                 <?= e((string)$sub['season_year']) ?>
                                             </span>
                                         </td>
 
                                         <!-- Status Badge -->
-                                        <td class="rep-cell-center">
-                                            <span class="status-pill <?= $badgeClass ?>">
+                                        <td style="text-align: center;">
+                                            <span class="status-pill <?= $badgeClass ?> rep-status-pill">
                                                 <?= e($badgeLabel) ?>
                                             </span>
                                         </td>
 
-                                        <!-- Updated Date -->
-                                        <td class="rep-cell-center">
-                                            <span class="rep-table-date"><?= e($updatedDate) ?></span>
-                                        </td>
-
                                         <!-- Compact Icon-Only Actions -->
-                                        <td class="rep-cell-actions">
-                                            <div style="display: inline-flex; align-items: center; gap: 0.35rem; justify-content: center;">
-                                                <?php if ($isPublished && !empty($sub['real_campaign_id'])): ?>
+                                        <td style="text-align: center;">
+                                            <div class="rep-actions-toolbar">
+                                                <?php if ($isPublished && $realCampId > 0): ?>
                                                     <!-- View Public (Eye icon) -->
-                                                    <a href="<?= base_url('website/campaigns/details.php?id=' . (int)$sub['real_campaign_id']) ?>" 
+                                                    <a href="<?= base_url('website/campaigns/details.php?id=' . $realCampId) ?>" 
                                                        class="rep-action-icon-btn" 
                                                        title="<?= $isRtl ? 'عرض في الموقع العام' : 'View Public Campaign' ?>" 
                                                        aria-label="<?= $isRtl ? 'عرض في الموقع العام' : 'View Public Campaign' ?>"
                                                        target="_blank">
-                                                        <?= icon('eye', 'icon-sm') ?>
+                                                        <?= icon('eye', 'icon-xs') ?>
                                                     </a>
                                                 <?php else: ?>
                                                     <!-- View Details / Preview (Eye icon) -->
-                                                    <a href="<?= base_url('website/representative/index.php#submission-' . (int)$sub['submission_id']) ?>" 
+                                                    <a href="<?= base_url('website/representative/campaigns/edit.php?id=' . $targetEditId . '&step=basic') ?>" 
                                                        class="rep-action-icon-btn" 
                                                        title="<?= $isRtl ? 'معاينة المسودة' : 'Preview Draft' ?>" 
                                                        aria-label="<?= $isRtl ? 'معاينة المسودة' : 'Preview Draft' ?>">
-                                                        <?= icon('eye', 'icon-sm') ?>
+                                                        <?= icon('eye', 'icon-xs') ?>
                                                     </a>
                                                 <?php endif; ?>
 
                                                 <?php if ($canEdit): ?>
                                                     <!-- Edit Action (Pencil icon) -->
-                                                    <a href="<?= base_url('website/representative/index.php#edit-' . (int)$sub['submission_id']) ?>" 
+                                                    <a href="<?= base_url('website/representative/campaigns/edit.php?id=' . $targetEditId . '&step=basic') ?>" 
                                                        class="rep-action-icon-btn" 
                                                        title="<?= $isRtl ? 'تعديل بيانات الحملة' : 'Edit Campaign' ?>" 
                                                        aria-label="<?= $isRtl ? 'تعديل بيانات الحملة' : 'Edit Campaign' ?>">
-                                                        <?= icon('pencil', 'icon-sm') ?>
+                                                        <?= icon('pencil', 'icon-xs') ?>
                                                     </a>
                                                 <?php endif; ?>
 
@@ -330,13 +593,12 @@ require_once __DIR__ . '/includes/layout-start.php';
                                                     <form method="POST" action="<?= base_url('website/representative/index.php') ?>" style="display: inline-block; margin: 0;" onsubmit="return confirm('<?= $isRtl ? 'هل تؤكد إرسال الحملة إلى إدارة حجك للمراجعة والتدقيق؟ لن تظهر في الموقع العام إلا بعد الموافقة الرسمية.' : 'Are you sure you want to submit this campaign for review? It will not appear publicly until approved.' ?>');">
                                                         <?= csrf_field() ?>
                                                         <input type="hidden" name="action" value="request_publication">
-                                                        <input type="hidden" name="submission_id" value="<?= (int)$sub['submission_id'] ?>">
+                                                        <input type="hidden" name="submission_id" value="<?= $subId ?>">
                                                         <button type="submit" 
                                                                 class="rep-action-icon-btn" 
-                                                                style="background: rgba(24, 71, 52, 0.08); border-color: rgba(24, 71, 52, 0.2); cursor: pointer;" 
                                                                 title="<?= $isRtl ? 'إرسال الحملة للمراجعة والاعتماد' : 'Submit for Review' ?>" 
                                                                 aria-label="<?= $isRtl ? 'إرسال الحملة للمراجعة والاعتماد' : 'Submit for Review' ?>">
-                                                            <?= icon('send', 'icon-sm') ?>
+                                                            <?= icon('send', 'icon-xs') ?>
                                                         </button>
                                                     </form>
                                                 <?php endif; ?>
@@ -346,6 +608,120 @@ require_once __DIR__ . '/includes/layout-start.php';
                                 <?php endforeach; ?>
                             </tbody>
                         </table>
+                    </div>
+
+                    <!-- Mobile Compact Cards (visible <= 680px) -->
+                    <div class="rep-recent-cards">
+                        <?php foreach ($submissions as $sub): ?>
+                            <?php 
+                                $campTitle = $isRtl 
+                                    ? ($sub['campaign_name_ar'] ?: $sub['campaign_name_en'] ?: ('مسودة رقم #' . $sub['submission_id'])) 
+                                    : ($sub['campaign_name_en'] ?: $sub['campaign_name_ar'] ?: ('Submission #' . $sub['submission_id']));
+                                $companyTitle = $isRtl 
+                                    ? ($sub['company_name_ar'] ?: $sub['company_name_en'] ?: '') 
+                                    : ($sub['company_name_en'] ?: $sub['company_name_ar'] ?: '');
+                                
+                                $subStatus = (string)($sub['submission_status'] ?? 'draft');
+                                $visStatus = (string)($sub['campaign_visibility'] ?? 'draft');
+                                
+                                $isPublished = ($visStatus === 'published');
+                                $canSubmitForReview = ($subStatus === 'draft' || $subStatus === 'changes_requested');
+                                $canEdit = ($subStatus === 'draft' || $subStatus === 'changes_requested');
+
+                                $realCampId = !empty($sub['real_campaign_id']) ? (int)$sub['real_campaign_id'] : 0;
+                                $subId = (int)$sub['submission_id'];
+                                $targetEditId = $realCampId > 0 ? $realCampId : $subId;
+
+                                $badgeClass = match($subStatus) {
+                                    'approved'          => 'status-published',
+                                    'rejected'          => 'status-rejected',
+                                    'changes_requested' => 'status-changes_requested',
+                                    'under_review'      => 'status-under_review',
+                                    'submitted'         => 'status-submitted',
+                                    default             => ($isPublished ? 'status-published' : 'status-draft')
+                                };
+
+                                $badgeLabel = match($subStatus) {
+                                    'approved'          => ($isRtl ? 'معتمدة' : 'Approved'),
+                                    'rejected'          => ($isRtl ? 'مرفوضة' : 'Rejected'),
+                                    'changes_requested' => ($isRtl ? 'مطلوب تعديلات' : 'Changes Requested'),
+                                    'under_review'      => ($isRtl ? 'قيد المراجعة' : 'Under Review'),
+                                    'submitted'         => ($isRtl ? 'مقدمة للمراجعة' : 'Submitted'),
+                                    default             => ($isPublished ? ($isRtl ? 'معتمدة / منشورة' : 'Published') : ($isRtl ? 'مسودة' : 'Draft'))
+                                };
+                            ?>
+                            <div class="rep-recent-card-item">
+                                <div class="rep-card-row-top">
+                                    <span class="status-pill <?= $badgeClass ?> rep-status-pill"><?= e($badgeLabel) ?></span>
+                                    <span class="rep-season-text"><?= e((string)$sub['season_year']) ?></span>
+                                </div>
+                                <strong class="rep-camp-title" title="<?= e($campTitle) ?>"><?= e($campTitle) ?></strong>
+                                <div class="rep-camp-meta">
+                                    <span class="rep-camp-id">#<?= $subId ?></span>
+                                    <?php if (!empty($companyTitle)): ?>
+                                        <span class="rep-camp-sep">•</span>
+                                        <span class="rep-camp-company"><?= e($companyTitle) ?></span>
+                                    <?php endif; ?>
+                                    <?php if (!empty($sub['permit_number'])): ?>
+                                        <span class="rep-camp-sep">•</span>
+                                        <span class="rep-camp-permit"><?= $isRtl ? 'تصريح: ' : 'Permit: ' ?><?= e($sub['permit_number']) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if (!empty($sub['latest_feedback_notes']) && ($subStatus === 'changes_requested' || $subStatus === 'rejected')): ?>
+                                    <div class="rep-camp-feedback <?= $subStatus === 'rejected' ? 'is-rejected' : 'is-warning' ?>">
+                                        <span style="display: block; font-weight: 700;">
+                                            <?= $isRtl ? 'ملاحظات إدارة التدقيق:' : 'Audit Feedback:' ?>
+                                        </span>
+                                        <p style="margin: 0.15rem 0 0; line-height: 1.45;">
+                                            <?= nl2br(e($sub['latest_feedback_notes'])) ?>
+                                        </p>
+                                    </div>
+                                <?php endif; ?>
+                                <div class="rep-card-row-bottom">
+                                    <div class="rep-actions-toolbar">
+                                        <?php if ($isPublished && $realCampId > 0): ?>
+                                            <a href="<?= base_url('website/campaigns/details.php?id=' . $realCampId) ?>" 
+                                               class="rep-action-icon-btn" 
+                                               title="<?= $isRtl ? 'عرض في الموقع العام' : 'View Public Campaign' ?>" 
+                                               aria-label="<?= $isRtl ? 'عرض في الموقع العام' : 'View Public Campaign' ?>"
+                                               target="_blank">
+                                                <?= icon('eye', 'icon-xs') ?>
+                                            </a>
+                                        <?php else: ?>
+                                            <a href="<?= base_url('website/representative/campaigns/edit.php?id=' . $targetEditId . '&step=basic') ?>" 
+                                               class="rep-action-icon-btn" 
+                                               title="<?= $isRtl ? 'معاينة المسودة' : 'Preview Draft' ?>" 
+                                               aria-label="<?= $isRtl ? 'معاينة المسودة' : 'Preview Draft' ?>">
+                                                <?= icon('eye', 'icon-xs') ?>
+                                            </a>
+                                        <?php endif; ?>
+
+                                        <?php if ($canEdit): ?>
+                                            <a href="<?= base_url('website/representative/campaigns/edit.php?id=' . $targetEditId . '&step=basic') ?>" 
+                                               class="rep-action-icon-btn" 
+                                               title="<?= $isRtl ? 'تعديل بيانات الحملة' : 'Edit Campaign' ?>" 
+                                               aria-label="<?= $isRtl ? 'تعديل بيانات الحملة' : 'Edit Campaign' ?>">
+                                                <?= icon('pencil', 'icon-xs') ?>
+                                            </a>
+                                        <?php endif; ?>
+
+                                        <?php if ($canSubmitForReview): ?>
+                                            <form method="POST" action="<?= base_url('website/representative/index.php') ?>" style="display: inline-block; margin: 0;" onsubmit="return confirm('<?= $isRtl ? 'هل تؤكد إرسال الحملة إلى إدارة حجك للمراجعة والتدقيق؟ لن تظهر في الموقع العام إلا بعد الموافقة الرسمية.' : 'Are you sure you want to submit this campaign for review? It will not appear publicly until approved.' ?>');">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="action" value="request_publication">
+                                                <input type="hidden" name="submission_id" value="<?= $subId ?>">
+                                                <button type="submit" 
+                                                        class="rep-action-icon-btn" 
+                                                        title="<?= $isRtl ? 'إرسال الحملة للمراجعة والاعتماد' : 'Submit for Review' ?>" 
+                                                        aria-label="<?= $isRtl ? 'إرسال الحملة للمراجعة والاعتماد' : 'Submit for Review' ?>">
+                                                    <?= icon('send', 'icon-xs') ?>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
                 <?php else: ?>
                     <!-- Truthful Empty State -->

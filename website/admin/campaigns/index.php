@@ -34,6 +34,11 @@ $campaigns = $data['campaigns'] ?? [];
 $total = $data['total'] ?? 0;
 $totalPages = $data['totalPages'] ?? 0;
 
+$flash = \HajjPlatform\Core\Session::get('campaign_flash');
+if ($flash) {
+    \HajjPlatform\Core\Session::remove('campaign_flash');
+}
+
 $hasActiveFilters = ($search !== '' || $status !== 'all' || $verification !== 'all' || $category !== 'all');
 
 // Helper to build preserved pagination URLs
@@ -73,13 +78,25 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
         </div>
 
         <!-- Primary Action -->
-        <div class="admin-header-actions">
-            <button type="button" class="admin-btn admin-btn-emerald" title="<?= $isRtl ? 'إضافة حملة جديدة — سيتم تفعيل معالج الإدخال في مرحلة الإدخال الإداري' : 'Add Campaign wizard is ready for input' ?>" style="cursor: pointer;" onclick="alert('<?= $isRtl ? 'معالج إضافة حملة جديدة قيد التجهيز وسيتم تفعيله بالكامل مع شاشات الإدخال.' : 'Add Campaign wizard is being prepared for direct administrator inputs.' ?>')">
+        <div class="admin-header-actions" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <a href="<?= base_url('website/admin/campaigns/categories.php') ?>" class="admin-btn admin-btn-outline" title="<?= $isRtl ? 'إدارة تصنيفات الحملات' : 'Manage Campaign Categories' ?>">
+                <?= icon('tag', 'icon-xs') ?>
+                <span><?= $isRtl ? 'تصنيفات الحملات' : 'Campaign Categories' ?></span>
+            </a>
+            <a href="<?= base_url('website/admin/campaigns/create.php') ?>" class="admin-btn admin-btn-emerald" title="<?= $isRtl ? 'إضافة حملة جديدة' : 'Add Campaign' ?>">
                 <?= icon('plus', 'icon-xs') ?>
                 <span><?= $isRtl ? 'إضافة حملة جديدة' : 'Add Campaign' ?></span>
-            </button>
+            </a>
         </div>
     </header>
+
+    <!-- Flash feedback -->
+    <?php if (!empty($flash)): ?>
+        <div class="alert <?= ($flash['type'] ?? 'info') === 'success' ? 'alert-success' : 'alert-error' ?>" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; border-radius: var(--radius-md); background: <?= ($flash['type'] ?? 'info') === 'success' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(220, 38, 38, 0.1)' ?>; border: 1px solid <?= ($flash['type'] ?? 'info') === 'success' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(220, 38, 38, 0.3)' ?>; color: <?= ($flash['type'] ?? 'info') === 'success' ? '#065f46' : '#991b1b' ?>;">
+            <?= icon(($flash['type'] ?? 'info') === 'success' ? 'check-circle' : 'alert-circle', 'icon-sm') ?>
+            <span><?= e($isRtl ? ($flash['message_ar'] ?? $flash['message'] ?? '') : ($flash['message_en'] ?? $flash['message'] ?? '')) ?></span>
+        </div>
+    <?php endif; ?>
 
     <!-- 2. Six KPI Cards (One Row on Large Desktop) -->
     <section class="admin-metrics-grid" aria-label="<?= $isRtl ? 'مؤشرات الحملات' : 'Campaign Key Indicators' ?>">
@@ -151,18 +168,18 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
     </section>
 
     <!-- 3. Search & Filter Toolbar -->
-    <section class="admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
-        <form method="GET" action="<?= base_url('website/admin/campaigns/index.php') ?>" class="toolbar-form" role="search">
-            <div class="toolbar-main-row">
+    <section class="admin-filter-panel admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
+        <form method="GET" action="<?= base_url('website/admin/campaigns/index.php') ?>" class="admin-filter-form toolbar-form" role="search">
+            <div class="admin-filter-grid toolbar-main-row">
                 <!-- Search Input -->
-                <div class="toolbar-search-box">
-                    <span class="toolbar-search-icon">
+                <div class="admin-filter-search toolbar-search-box">
+                    <span class="admin-filter-search-icon toolbar-search-icon">
                         <?= icon('search', 'icon-sm') ?>
                     </span>
                     <input 
                         type="search" 
                         name="search" 
-                        class="toolbar-search-input" 
+                        class="admin-filter-search-input toolbar-search-input" 
                         value="<?= e($search) ?>" 
                         placeholder="<?= $isRtl ? 'البحث في الحملات، الشركات، رقم التصريح...' : 'Search campaigns, companies, permit number...' ?>"
                         aria-label="<?= $isRtl ? 'البحث في الحملات' : 'Search campaigns' ?>"
@@ -173,7 +190,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <!-- Filter Dropdowns Cluster -->
                 <div class="toolbar-filter-cluster">
                     <!-- Visibility Status -->
-                    <select name="status" class="admin-select" aria-label="<?= $isRtl ? 'حالة النشر' : 'Publication Status' ?>">
+                    <select name="status" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'حالة النشر' : 'Publication Status' ?>">
                         <option value="all" <?= $status === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة حالات النشر' : 'All Publication Statuses' ?></option>
                         <option value="published" <?= $status === 'published' ? 'selected' : '' ?>><?= $isRtl ? 'منشورة' : 'Published' ?></option>
                         <option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>><?= $isRtl ? 'معتمدة' : 'Approved' ?></option>
@@ -186,7 +203,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Verification Status -->
-                    <select name="verification" class="admin-select" aria-label="<?= $isRtl ? 'مستوى التوثيق' : 'Verification Status' ?>">
+                    <select name="verification" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'مستوى التوثيق' : 'Verification Status' ?>">
                         <option value="all" <?= $verification === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة مستويات التوثيق' : 'All Verification Levels' ?></option>
                         <option value="verified" <?= $verification === 'verified' ? 'selected' : '' ?>><?= $isRtl ? 'موثقة' : 'Verified' ?></option>
                         <option value="partially_verified" <?= $verification === 'partially_verified' ? 'selected' : '' ?>><?= $isRtl ? 'موثقة جزئياً' : 'Partially Verified' ?></option>
@@ -196,7 +213,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                     <!-- Category Dropdown (Real Categories from DB) -->
                     <?php if (!empty($categories)): ?>
-                        <select name="category" class="admin-select" aria-label="<?= $isRtl ? 'الفئة' : 'Category' ?>">
+                        <select name="category" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الفئة' : 'Category' ?>">
                             <option value="all" <?= $category === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة الفئات' : 'All Categories' ?></option>
                             <?php foreach ($categories as $cat): ?>
                                 <option value="<?= (int)$cat['id'] ?>" <?= (string)$category === (string)$cat['id'] ? 'selected' : '' ?>>
@@ -206,19 +223,20 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         </select>
                     <?php endif; ?>
 
-                    <!-- Filter Button -->
-                    <button type="submit" class="admin-btn admin-btn-gold">
-                        <?= icon('filter', 'icon-xs') ?>
-                        <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
-                    </button>
+                    <!-- Action Buttons -->
+                    <div class="admin-filter-actions">
+                        <button type="submit" class="admin-btn admin-btn-gold admin-filter-submit">
+                            <?= icon('filter', 'icon-xs') ?>
+                            <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
+                        </button>
 
-                    <!-- Reset Link -->
-                    <?php if ($hasActiveFilters): ?>
-                        <a href="<?= base_url('website/admin/campaigns/index.php') ?>" class="admin-btn admin-btn-outline" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
-                            <?= icon('refresh', 'icon-xs') ?>
-                            <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
-                        </a>
-                    <?php endif; ?>
+                        <?php if ($hasActiveFilters): ?>
+                            <a href="<?= base_url('website/admin/campaigns/index.php') ?>" class="admin-btn admin-btn-outline admin-filter-reset" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
+                                <?= icon('refresh', 'icon-xs') ?>
+                                <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </form>
@@ -261,7 +279,9 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                 <?php 
                                     $campName = $isRtl ? ($camp['campaign_name_ar'] ?: $camp['campaign_name_en']) : ($camp['campaign_name_en'] ?: $camp['campaign_name_ar']);
                                     $compName = $isRtl ? ($camp['company_name_ar'] ?: $camp['company_name_en'] ?: ($isRtl ? 'غير متوفر' : 'Not available')) : ($camp['company_name_en'] ?: $camp['company_name_ar'] ?: ($isRtl ? 'غير متوفر' : 'Not available'));
-                                    $catName = !empty($camp['category_name_ar']) ? ($isRtl ? $camp['category_name_ar'] : $camp['category_name_en']) : ($isRtl ? 'غير متوفر' : 'Not available');
+                                    $catName = $isRtl 
+                                        ? (!empty($camp['category_name_ar']) ? $camp['category_name_ar'] : (!empty($camp['category_name_en']) ? $camp['category_name_en'] : ($isRtl ? 'غير متوفر' : 'Not available')))
+                                        : (!empty($camp['category_name_en']) ? $camp['category_name_en'] : (!empty($camp['category_name_ar']) ? $camp['category_name_ar'] : ($isRtl ? 'غير متوفر' : 'Not available')));
                                     $cityName = !empty($camp['city']) ? $camp['city'] : ($isRtl ? 'غير متوفر' : 'Not available');
                                     
                                     // Price rule
@@ -279,9 +299,12 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                     <!-- Campaign Identity Cell -->
                                     <td>
                                         <div class="campaign-identity-cell">
+                                            <?php
+                                            $adminThumbUrl = $camp['thumbnail_url'] ?? (!empty($camp['featured_image_url']) ? (str_starts_with($camp['featured_image_url'], 'http') ? $camp['featured_image_url'] : asset_url($camp['featured_image_url'])) : null);
+                                            ?>
                                             <div class="campaign-avatar-box">
-                                                <?php if (!empty($camp['featured_image_url'])): ?>
-                                                    <img src="<?= e($camp['featured_image_url']) ?>" alt="<?= e($campName) ?>">
+                                                <?php if (!empty($adminThumbUrl)): ?>
+                                                    <img src="<?= e($adminThumbUrl) ?>" alt="<?= e($campName) ?>" loading="lazy" onerror="this.parentElement.innerHTML='<?= addslashes(icon('kaaba', 'icon-xs')) ?>'">
                                                 <?php else: ?>
                                                     <?= icon('kaaba', 'icon-xs') ?>
                                                 <?php endif; ?>
@@ -349,17 +372,23 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                     </td>
 
                                     <!-- Actions -->
-                                    <td>
-                                        <div style="display: flex; gap: 0.35rem; align-items: center;">
-                                            <a href="<?= base_url('website/admin/campaigns/review.php?id=' . (int)$camp['id']) ?>" class="admin-btn admin-btn-emerald" style="padding: 0.35rem 0.65rem; font-size: 0.8rem;" title="<?= $isRtl ? 'مراجعة وتدقيق الحملة' : 'Review Campaign' ?>">
+                                    <td style="text-align: center;">
+                                        <div class="admin-table-actions">
+                                            <a href="<?= base_url('website/admin/campaigns/review.php?id=' . (int)$camp['id']) ?>" class="admin-action-icon-btn admin-action-review" title="<?= $isRtl ? 'مراجعة وتدقيق الحملة' : 'Review Campaign' ?>" aria-label="<?= $isRtl ? 'مراجعة وتدقيق الحملة' : 'Review Campaign' ?>">
                                                 <?= icon('shield-check', 'icon-xs') ?>
-                                                <span><?= $isRtl ? 'مراجعة' : 'Review' ?></span>
                                             </a>
                                             <?php if ($visStatus === 'published'): ?>
-                                                <a href="<?= base_url('website/campaigns/index.php') ?>" class="admin-btn admin-btn-outline" style="padding: 0.35rem 0.55rem; font-size: 0.8rem;" title="<?= $isRtl ? 'عرض في الموقع العام' : 'View Public' ?>" target="_blank">
+                                                <a href="<?= base_url('website/campaigns/details.php?id=' . (int)$camp['id']) ?>" class="admin-action-icon-btn admin-action-view" title="<?= $isRtl ? 'عرض في الموقع العام' : 'View Public' ?>" aria-label="<?= $isRtl ? 'عرض في الموقع العام' : 'View Public' ?>" target="_blank" rel="noopener">
                                                     <?= icon('external-link', 'icon-xs') ?>
                                                 </a>
                                             <?php endif; ?>
+                                            <button type="button" 
+                                                    class="admin-action-icon-btn admin-action-trash" 
+                                                    onclick="openDeleteCampaignModal(<?= (int)$camp['id'] ?>, '<?= htmlspecialchars(addslashes($campName), ENT_QUOTES, 'UTF-8') ?>')" 
+                                                    title="<?= $isRtl ? 'حذف الحملة نهائيًا' : 'Delete Campaign Permanently' ?>" 
+                                                    aria-label="<?= $isRtl ? 'حذف الحملة نهائيًا' : 'Delete Campaign Permanently' ?>">
+                                                <?= icon('trash', 'icon-xs') ?>
+                                            </button>
                                         </div>
                                     </td>
                                 </tr>
@@ -429,5 +458,63 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
         </div>
     </section>
 </div>
+
+<!-- Permanent Delete Confirmation Modal -->
+<div id="deleteCampaignModal" class="admin-modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="admin-modal-dialog">
+        <div style="display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1rem;">
+            <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(220, 38, 38, 0.12); color: #DC2626; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <?= icon('trash', 'icon-md') ?>
+            </div>
+            <div>
+                <h3 id="deleteModalTitle" style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--admin-text-title);">
+                    <?= $isRtl ? 'تأكيد الحذف النهائي للحملة' : 'Confirm Permanent Campaign Deletion' ?>
+                </h3>
+                <span id="deleteCampaignTargetTitle" style="font-size: 0.85rem; color: var(--admin-text-muted); font-weight: 600; display: block; margin-top: 0.2rem;"></span>
+            </div>
+        </div>
+        <div style="margin-bottom: 1.5rem;">
+            <p style="margin: 0; font-size: 0.9rem; color: var(--admin-text-body); line-height: 1.6;">
+                <?= $isRtl 
+                    ? 'هل أنت متأكد من حذف هذه الحملة نهائيًا؟ لا يمكن التراجع عن هذا الإجراء وسيتم تنظيف كافة السجلات والخدمات الملحقة بها فوراً.' 
+                    : 'Are you sure you want to permanently delete this campaign? This action cannot be undone and will clean all attached records and services immediately.' 
+                ?>
+            </p>
+        </div>
+        <form method="POST" action="<?= base_url('website/admin/campaigns/action.php') ?>" id="deleteCampaignForm">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action_type" value="delete">
+            <input type="hidden" name="campaign_id" id="deleteCampaignId" value="">
+            <input type="hidden" name="return_url" value="website/admin/campaigns/index.php">
+            <div style="display: flex; gap: 0.75rem; justify-content: flex-end; align-items: center;">
+                <button type="button" class="admin-btn admin-btn-outline" onclick="closeDeleteCampaignModal()" style="min-width: 90px; justify-content: center;">
+                    <?= $isRtl ? 'إلغاء' : 'Cancel' ?>
+                </button>
+                <button type="submit" class="admin-btn admin-btn-danger" style="min-width: 110px; justify-content: center; background: #DC2626; color: #FFFFFF; border: 1px solid #B91C1C; font-weight: 700;">
+                    <?= icon('trash', 'icon-xs') ?>
+                    <span><?= $isRtl ? 'حذف نهائي' : 'Permanent Delete' ?></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openDeleteCampaignModal(id, title) {
+    var idInput = document.getElementById('deleteCampaignId');
+    var titleElem = document.getElementById('deleteCampaignTargetTitle');
+    var modal = document.getElementById('deleteCampaignModal');
+    if (idInput) idInput.value = id;
+    if (titleElem) titleElem.textContent = title ? '«' + title + '» (ID: #' + id + ')' : '(ID: #' + id + ')';
+    if (modal) modal.style.display = 'flex';
+}
+function closeDeleteCampaignModal() {
+    var modal = document.getElementById('deleteCampaignModal');
+    if (modal) modal.style.display = 'none';
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeDeleteCampaignModal();
+});
+</script>
 
 <?php require_once dirname(__DIR__) . '/includes/layout-end.php'; ?>

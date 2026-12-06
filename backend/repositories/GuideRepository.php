@@ -22,9 +22,9 @@ class GuideRepository extends BaseRepository
     }
 
     /**
-     * Get published guide articles with optional category and content_type filtering
+     * Get published guide articles with optional category, content_type, and search filtering
      */
-    public function getPublishedArticles(?string $categorySlug = null, ?string $contentType = null): array
+    public function getPublishedArticles(?string $categorySlug = null, ?string $contentType = null, ?string $search = null): array
     {
         $sql = "
             SELECT 
@@ -53,7 +53,51 @@ class GuideRepository extends BaseRepository
             $params[':content_type'] = $contentType;
         }
 
+        if ($search !== null && trim($search) !== '') {
+            $sql .= " AND (
+                c.title_ar LIKE :s1 OR c.title_en LIKE :s2 OR 
+                c.summary_ar LIKE :s3 OR c.summary_en LIKE :s4 OR 
+                c.body_ar LIKE :s5 OR c.body_en LIKE :s6
+            )";
+            $term = '%' . trim($search) . '%';
+            $params[':s1'] = $term;
+            $params[':s2'] = $term;
+            $params[':s3'] = $term;
+            $params[':s4'] = $term;
+            $params[':s5'] = $term;
+            $params[':s6'] = $term;
+        }
+
         $sql .= " ORDER BY c.sort_order ASC, c.id ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Get published FAQs with optional section filtering
+     */
+    public function getPublishedFaqs(?string $sectionSlug = null): array
+    {
+        $sql = "
+            SELECT 
+                f.id, f.guide_section_id, f.question_ar, f.question_en, 
+                f.answer_ar, f.answer_en, f.sort_order,
+                s.slug AS section_slug, s.title_ar AS section_title_ar, s.title_en AS section_title_en
+            FROM guide_faqs f
+            JOIN guide_sections s ON f.guide_section_id = s.id
+            WHERE f.publication_status = 'published'
+              AND s.status = 'active'
+        ";
+
+        $params = [];
+        if ($sectionSlug !== null && $sectionSlug !== '') {
+            $sql .= " AND s.slug = :sec_slug";
+            $params[':sec_slug'] = $sectionSlug;
+        }
+
+        $sql .= " ORDER BY f.sort_order ASC, f.id ASC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);

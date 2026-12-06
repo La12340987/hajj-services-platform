@@ -2,25 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../app/localization/app_localization.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/widgets/hajjk_empty_state.dart';
 import '../../../../core/widgets/hajjk_error_widget.dart';
 import '../../../../core/widgets/hajjk_loader.dart';
 import '../../../auth/presentation/controllers/auth_provider.dart';
 import '../../../favorites/data/favorites_repository.dart';
+import '../../../favorites/presentation/controllers/favorites_provider.dart';
 import '../../../home/presentation/controllers/home_provider.dart';
 import '../../../home/presentation/widgets/home_bottom_nav_bar.dart';
+import '../../../home/presentation/widgets/home_header.dart';
 import '../controllers/campaign_catalog_provider.dart';
 import '../widgets/campaign_active_chips.dart';
 import '../widgets/campaign_catalog_card.dart';
 import '../widgets/campaign_compare_bar.dart';
+import '../widgets/campaign_filter_bar.dart';
 import '../widgets/campaign_filter_sheet.dart';
 import '../widgets/campaign_search_bar.dart';
 import '../widgets/campaign_sort_sheet.dart';
 
 /// Hajjk Public Campaigns Directory Screen
-/// Features server-side debounced search, backend-driven filters, infinite scroll pagination,
-/// multi-campaign comparison, authenticated favorites, and responsive adaptive layout.
+/// Approved 2-column phone grid design with compact global header, top search bar,
+/// horizontal compact filter bar, results count header, and canonical bottom navigation.
 class CampaignsScreen extends StatefulWidget {
   const CampaignsScreen({super.key});
 
@@ -42,6 +44,13 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
       final authProvider = context.read<AuthProvider>();
       final favoritesRepo = context.read<FavoritesRepository>();
       final catalogProvider = context.read<CampaignCatalogProvider>();
+
+      try {
+        final favoritesProvider = context.read<FavoritesProvider>();
+        catalogProvider.attachFavoritesProvider(favoritesProvider);
+      } catch (_) {
+        // Non-blocking fallback for widget tests without FavoritesProvider
+      }
 
       final seasonYear = int.tryParse(homeProvider.currentSeason);
 
@@ -91,11 +100,21 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
 
     final catalogProvider = context.read<CampaignCatalogProvider>();
     final favoritesRepo = context.read<FavoritesRepository>();
-    await catalogProvider.toggleFavorite(
-      campaignId: campaignId,
-      isAuthenticated: true,
-      favoritesRepo: favoritesRepo,
-    );
+    FavoritesProvider? favProvider;
+    try {
+      favProvider = context.read<FavoritesProvider>();
+    } catch (_) {}
+
+    final summary = catalogProvider.campaigns.where((c) => c.id == campaignId).firstOrNull;
+    if (favProvider != null) {
+      favProvider.toggleFavorite(campaignId: campaignId, campaignSummary: summary);
+    } else {
+      await catalogProvider.toggleFavorite(
+        campaignId: campaignId,
+        isAuthenticated: true,
+        favoritesRepo: favoritesRepo,
+      );
+    }
   }
 
   void _onCompareTap(BuildContext context, int campaignId) {
@@ -133,10 +152,13 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // 1. Compact Premium Header
-            _buildHeader(context, isDark, seasonBadge, catalogProvider),
+            // 1. Approved Home-Style Global Header (No Campaigns title, no back arrow)
+            HomeHeader(
+              seasonBadge: seasonBadge,
+              authProvider: authProvider,
+            ),
 
-            // 2. Search, Filter & Sort Row
+            // 2. Search Bar — Moved Directly Below Header
             CampaignSearchBar(
               initialQuery: catalogProvider.searchQuery,
               onQueryChanged: catalogProvider.setSearchQuery,
@@ -151,34 +173,71 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
               ),
             ),
 
-            // 3. Active Filter Chips (if any applied)
+            // 3. Compact Filter Bar (City, Price, Category, Verification, Sort)
+            CampaignFilterBar(provider: catalogProvider),
+
+            // 4. Active Filter Chips (if any applied)
             if (activeChips.isNotEmpty)
               CampaignActiveChips(
                 items: activeChips,
                 onClearAll: catalogProvider.clearFilters,
               ),
 
-            // 4. Results Count Header (when loaded and items exist)
-            if (!catalogProvider.isLoading && !catalogProvider.hasError && catalogProvider.campaigns.isNotEmpty)
+            // 5. Results Count Header (Real Provider/API count)
+            if (!catalogProvider.isLoading &&
+                !catalogProvider.hasError &&
+                catalogProvider.campaigns.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      context.tr('catalog.results_count').replaceAll(':count', catalogProvider.totalCount.toString()),
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? AppColors.gold : AppColors.deepEmerald,
+                    Expanded(
+                      child: Text(
+                        context.isRtl ? 'الحملات المعتمدة' : 'Approved Campaigns',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.gold.withValues(alpha: 0.15)
+                            : AppColors.deepEmerald.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        context.tr('catalog.results_count').isNotEmpty &&
+                                context.tr('catalog.results_count') != 'catalog.results_count'
+                            ? context.tr('catalog.results_count').replaceAll(
+                                ':count',
+                                catalogProvider.totalCount.toString(),
+                              )
+                            : (context.isRtl
+                                ? '${catalogProvider.totalCount} حملة'
+                                : '${catalogProvider.totalCount} campaigns'),
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? AppColors.gold : AppColors.deepEmerald,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
 
-            // 5. Main Catalog Content Body
+            // 6. Main Catalog Content Body (2 cards per row on phones)
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () => catalogProvider.loadCatalog(isRefresh: true),
@@ -187,7 +246,7 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
               ),
             ),
 
-            // 6. Floating Compare CTA Bar (When 2 or 3 campaigns selected)
+            // 7. Floating Compare CTA Bar (When 2 or 3 campaigns selected)
             if (catalogProvider.selectedCompareIds.length >= 2)
               CampaignCompareBar(
                 selectedIds: catalogProvider.selectedCompareIds,
@@ -197,90 +256,10 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
         ),
       ),
 
-      // 7. Canonical Bottom Navigation
+      // 8. Canonical Bottom Navigation (Campaigns active)
       bottomNavigationBar: HomeBottomNavBar(
         currentIndex: 1,
         authProvider: authProvider,
-      ),
-    );
-  }
-
-  Widget _buildHeader(
-    BuildContext context,
-    bool isDark,
-    String seasonBadge,
-    CampaignCatalogProvider catalogProvider,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-            width: 1,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Optional back button
-          if (Navigator.of(context).canPop())
-            IconButton(
-              icon: const Icon(Icons.arrow_back_rounded),
-              color: isDark ? AppColors.gold : AppColors.deepEmerald,
-              onPressed: () => Navigator.of(context).pop(),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-            ),
-          if (Navigator.of(context).canPop()) const SizedBox(width: 8),
-
-          // Title
-          Expanded(
-            child: Text(
-              context.tr('catalog.title'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-              ),
-            ),
-          ),
-
-          // Season Badge from Backend /api/v1/meta/config
-          if (seasonBadge.isNotEmpty)
-            Flexible(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.gold.withValues(alpha: 0.15)
-                      : AppColors.deepEmerald.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isDark
-                        ? AppColors.gold.withValues(alpha: 0.5)
-                        : AppColors.deepEmerald.withValues(alpha: 0.3),
-                    width: 0.8,
-                  ),
-                ),
-                child: Text(
-                  seasonBadge,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.gold : AppColors.deepEmerald,
-                  ),
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -290,6 +269,13 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
     bool isDark,
     CampaignCatalogProvider catalogProvider,
   ) {
+    FavoritesProvider? favProvider;
+    try {
+      favProvider = context.watch<FavoritesProvider>();
+    } catch (_) {
+      // Non-blocking fallback for widget tests without FavoritesProvider
+    }
+
     // State 1: Initial Loading Skeleton / Spinner
     if (catalogProvider.isLoading) {
       return const Center(child: HajjkLoader());
@@ -346,90 +332,77 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
       );
     }
 
-    // State 5: Campaign Results Grid / List
+    // State 5: Campaign Results 2-Column Grid (Exactly 2 cards per row on phones)
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = ResponsiveBreakpoints.gridColumns(
-          availableWidth: constraints.maxWidth,
-          minItemWidth: 320,
-          maxColumns: 3,
-        );
+        final width = constraints.maxWidth;
+        // Exactly 2 cards per row on all phone viewports (< 600dp)
+        final int crossAxisCount = width >= 900 ? 4 : (width >= 600 ? 3 : 2);
+        final double horizontalPadding = width <= 360 ? 10.0 : 12.0;
+        final double spacing = width <= 360 ? 8.0 : 10.0;
+        final textScaler = MediaQuery.textScalerOf(context);
+        final double textScaleFactor = textScaler.scale(1.0).clamp(0.85, 1.35);
 
-        return ResponsiveContentWrapper(
-          maxWidth: 1080,
-          child: CustomScrollView(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: ResponsiveBreakpoints.horizontalPadding(context),
-                  vertical: 8,
-                ),
-                sliver: cols == 1
-                    ? SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final campaign = catalogProvider.campaigns[index];
-                            final isFavorited = catalogProvider.isCampaignFavorited(campaign.id);
-                            final isCompared = catalogProvider.isCampaignCompared(campaign.id);
+        // Compute aspect ratio dynamically so card never overflows under any width or scaling
+        final cardWidth =
+            (width - (2 * horizontalPadding) - ((crossAxisCount - 1) * spacing)) /
+                crossAxisCount;
+        final requiredCardHeight = (cardWidth / 1.55) + (148.0 * textScaleFactor);
+        final double childAspectRatio = (cardWidth / requiredCardHeight).clamp(0.50, 0.76);
 
-                            return CampaignCatalogCard(
-                              campaign: campaign,
-                              isFavorited: isFavorited,
-                              isCompared: isCompared,
-                              onFavoriteTap: () => _onFavoriteTap(context, campaign.id),
-                              onCompareTap: () => _onCompareTap(context, campaign.id),
-                            );
-                          },
-                          childCount: catalogProvider.campaigns.length,
-                        ),
-                      )
-                    : SliverGrid(
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: cols,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 12,
-                          childAspectRatio: 0.95,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final campaign = catalogProvider.campaigns[index];
-                            final isFavorited = catalogProvider.isCampaignFavorited(campaign.id);
-                            final isCompared = catalogProvider.isCampaignCompared(campaign.id);
-
-                            return CampaignCatalogCard(
-                              campaign: campaign,
-                              isFavorited: isFavorited,
-                              isCompared: isCompared,
-                              onFavoriteTap: () => _onFavoriteTap(context, campaign.id),
-                              onCompareTap: () => _onCompareTap(context, campaign.id),
-                            );
-                          },
-                          childCount: catalogProvider.campaigns.length,
-                        ),
-                      ),
+        return CustomScrollView(
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: 6,
               ),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: spacing,
+                  mainAxisSpacing: spacing,
+                  childAspectRatio: childAspectRatio,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final campaign = catalogProvider.campaigns[index];
+                    final isFavorited = favProvider?.isFavorited(campaign.id) ??
+                        catalogProvider.isCampaignFavorited(campaign.id);
+                    final isCompared = catalogProvider.isCampaignCompared(campaign.id);
 
-              // Bottom Loading More Indicator
-              if (catalogProvider.isLoadingMore)
-                const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(
-                      child: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      ),
+                    return CampaignCatalogCard(
+                      campaign: campaign,
+                      isFavorited: isFavorited,
+                      isCompared: isCompared,
+                      onFavoriteTap: () => _onFavoriteTap(context, campaign.id),
+                      onCompareTap: () => _onCompareTap(context, campaign.id),
+                    );
+                  },
+                  childCount: catalogProvider.campaigns.length,
+                ),
+              ),
+            ),
+
+            // Bottom Loading More Indicator
+            if (catalogProvider.isLoadingMore)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         );
       },
     );
   }
 }
-

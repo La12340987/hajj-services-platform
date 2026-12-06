@@ -482,12 +482,11 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                                 <!-- Actions -->
                                 <td style="text-align: center;">
-                                    <div style="display: inline-flex; align-items: center; gap: 0.35rem; justify-content: center;">
+                                    <div class="admin-table-actions">
                                         <!-- View Action (Always Available) -->
                                         <a 
                                             href="<?= base_url('website/representative/accommodation/view.php?id=' . (int)$record['id']) ?>" 
-                                            class="admin-btn admin-btn-outline" 
-                                            style="height: 32px; width: 32px; padding: 0; justify-content: center;"
+                                            class="admin-action-icon-btn admin-action-view" 
                                             title="<?= $isRtl ? 'عرض بيانات السكن' : 'View Accommodation' ?>"
                                             aria-label="<?= $isRtl ? 'عرض بيانات السكن' : 'View Accommodation' ?>"
                                         >
@@ -498,8 +497,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                         <?php if ($isEditable): ?>
                                             <a 
                                                 href="<?= base_url('website/representative/accommodation/edit.php?id=' . (int)$record['id']) ?>" 
-                                                class="admin-btn admin-btn-outline" 
-                                                style="height: 32px; width: 32px; padding: 0; justify-content: center;"
+                                                class="admin-action-icon-btn admin-action-edit" 
                                                 title="<?= $isRtl ? 'تعديل بيانات السكن' : 'Edit Accommodation' ?>"
                                                 aria-label="<?= $isRtl ? 'تعديل بيانات السكن' : 'Edit Accommodation' ?>"
                                             >
@@ -508,9 +506,8 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                         <?php else: ?>
                                             <button 
                                                 type="button" 
-                                                class="admin-btn admin-btn-disabled" 
+                                                class="admin-action-icon-btn admin-action-locked" 
                                                 disabled 
-                                                style="height: 32px; width: 32px; padding: 0; justify-content: center; opacity: 0.45; cursor: not-allowed;" 
                                                 title="<?= $isRtl ? 'لا يمكن تعديل السكن لأن الحملة ليست في حالة مسودة.' : 'Cannot edit accommodation: campaign is not in draft state.' ?>"
                                                 aria-label="<?= $isRtl ? 'تعديل غير متاح' : 'Edit disabled' ?>"
                                             >
@@ -520,14 +517,13 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                                         <!-- Delete Action (Available when campaign is editable) -->
                                         <?php if ($isEditable): ?>
-                                            <form method="POST" action="<?= base_url('website/representative/accommodation/index.php') ?>" style="display: inline;" onsubmit="return confirm('<?= $isRtl ? 'هل أنت متأكد من حذف هذا السكن من الحملة؟' : 'Are you sure you want to delete this accommodation?' ?>');">
+                                            <form method="POST" action="<?= base_url('website/representative/accommodation/index.php') ?>" style="display: inline; margin: 0;" onsubmit="return confirm('<?= $isRtl ? 'هل أنت متأكد من حذف هذا السكن من الحملة؟' : 'Are you sure you want to delete this accommodation?' ?>');">
                                                 <input type="hidden" name="_csrf_token" value="<?= csrf_token() ?>">
                                                 <input type="hidden" name="action" value="delete">
                                                 <input type="hidden" name="housing_id" value="<?= (int)$record['id'] ?>">
                                                 <button 
                                                     type="submit" 
-                                                    class="admin-btn admin-btn-outline" 
-                                                    style="height: 32px; width: 32px; padding: 0; justify-content: center; color: #dc2626; border-color: rgba(220, 38, 38, 0.3);"
+                                                    class="admin-action-icon-btn admin-action-trash" 
                                                     title="<?= $isRtl ? 'حذف السكن' : 'Delete Accommodation' ?>"
                                                     aria-label="<?= $isRtl ? 'حذف السكن' : 'Delete Accommodation' ?>"
                                                 >

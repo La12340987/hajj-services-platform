@@ -121,6 +121,35 @@ class AuthService extends BaseService
             );
         }
 
+        // Real Event-Driven Notification for General Administrators
+        try {
+            require_once dirname(__DIR__) . '/repositories/NotificationRepository.php';
+            $notifRepo = new \HajjPlatform\Repositories\NotificationRepository();
+            if ($isRep) {
+                $notifRepo->notifyAdmins(
+                    'rep_request_submitted',
+                    'طلب حساب ممثل حملة جديد',
+                    "قدم {$fullName} طلباً لاعتماد حساب ممثل حملة ({$email}).",
+                    'website/admin/representatives/view.php?id=' . $userId,
+                    'users',
+                    $userId,
+                    $userId
+                );
+            } else {
+                $notifRepo->notifyAdmins(
+                    'user_registered',
+                    'تسجيل مستخدم جديد',
+                    "انضم المستخدم الجديد {$fullName} ({$email}) إلى منصة حجك.",
+                    'website/admin/users/index.php?search=' . urlencode($email),
+                    'users',
+                    $userId,
+                    $userId
+                );
+            }
+        } catch (\Throwable $ne) {
+            error_log('User registration notification failed: ' . $ne->getMessage());
+        }
+
         // Establish session
         if ($user) {
             $this->establishSession($user);
@@ -290,92 +319,215 @@ class AuthService extends BaseService
     }
 
     /**
-     * Password Reset: Generate secure token and store hash
+     * Password Reset: Generate secure token, enforce rate limits, store SHA-256 hash,
+     * and dispatch email via canonical MailService without exposing tokens in logs or API responses.
      */
-    public function requestPasswordReset(string $email): array
+    public function requestPasswordReset(string $email, ?string $ipAddress = null, ?string $userAgent = null): array
     {
         $cleanEmail = strtolower(trim($email));
         if ($cleanEmail === '' || !filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
             return [
                 'success' => false,
-                'error'   => __('auth.err_email_invalid')
+                'code'    => 422,
+                'error'   => __('auth.err_email_invalid'),
             ];
         }
+
+        $ip = trim((string)($ipAddress ?? ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1')));
+        $emailFingerprint = hash('sha256', $cleanEmail);
+
+        if ($this->isPasswordResetRateLimited($emailFingerprint, $ip)) {
+            return [
+                'success' => false,
+                'code'    => 429,
+                'error'   => __('password_recovery.err_rate_limited'),
+            ];
+        }
+
+        $this->recordPasswordResetAttempt($emailFingerprint, $ip, $userAgent);
+
+        $genericMessage = __('password_recovery.request_sent') ?: __('auth.reset_instructions_sent');
 
         $user = $this->userRepo->findByEmail($cleanEmail);
-        if (!$user) {
-            // Generic success return to prevent email enumeration
+        if (!$user || (int)($user['is_active'] ?? 0) !== 1) {
+            // Identical non-enumerating response whether account exists or not
             return [
-                'success' => true,
-                'token'   => null,
-                'message' => __('auth.reset_instructions_sent')
+                'success'    => true,
+                'code'       => 200,
+                'raw_token'  => null,
+                'email'      => $cleanEmail,
+                'dispatched' => false,
+                'message'    => $genericMessage,
             ];
         }
 
-        // Generate cryptographically secure random token (64 hex characters)
+        // Generate cryptographically secure random token (64 hex characters = 256-bit entropy)
         $rawToken = bin2hex(random_bytes(32));
         $hashedToken = hash('sha256', $rawToken);
 
         $this->userRepo->storePasswordResetToken($cleanEmail, $hashedToken);
 
+        $appConfig = require dirname(__DIR__) . '/config/app.php';
+        $baseUrl = rtrim((string)($appConfig['url'] ?? 'https://hajjk.online'), '/');
+        $resetPath = !empty($appConfig['is_production'])
+            ? '/auth/reset-password.php'
+            : '/website/auth/reset-password.php';
+        $resetUrl = $baseUrl . $resetPath . '?token=' . urlencode($rawToken) . '&email=' . urlencode($cleanEmail);
+
+        $locale = \HajjPlatform\Lang\I18n::getLocale();
+        $mailService = new MailService();
+        $delivery = $mailService->sendPasswordResetLink($cleanEmail, $resetUrl, $locale);
+
         return [
-            'success'   => true,
-            'raw_token' => $rawToken,
-            'email'     => $cleanEmail,
-            'message'   => __('auth.reset_instructions_sent')
+            'success'    => true,
+            'code'       => 200,
+            'raw_token'  => !empty($appConfig['is_production']) ? null : $rawToken,
+            'email'      => $cleanEmail,
+            'dispatched' => !empty($delivery['dispatched']),
+            'driver'     => $delivery['driver'] ?? 'php_mail',
+            'message'    => $genericMessage,
         ];
     }
 
     /**
-     * Password Reset: Verify token and apply new password
+     * Password Reset: Verify token, apply new password, consume single-use token,
+     * and revoke ALL existing API tokens and active sessions.
      */
     public function resetPassword(string $email, string $rawToken, string $newPassword, string $newPasswordConfirmation): array
     {
         $cleanEmail = strtolower(trim($email));
+        $cleanToken = trim($rawToken);
 
+        if ($cleanEmail === '' || !filter_var($cleanEmail, FILTER_VALIDATE_EMAIL) || $cleanToken === '') {
+            return ['success' => false, 'code' => 422, 'error' => __('auth.err_token_invalid_or_expired')];
+        }
         if ($newPassword === '') {
-            return ['success' => false, 'error' => __('auth.err_password_required')];
+            return ['success' => false, 'code' => 422, 'error' => __('auth.err_password_required')];
         }
         if (strlen($newPassword) < 8) {
-            return ['success' => false, 'error' => __('auth.err_password_min')];
+            return ['success' => false, 'code' => 422, 'error' => __('auth.err_password_min')];
         }
         if (!preg_match('/[A-Za-z]/', $newPassword) || !preg_match('/[0-9]/', $newPassword)) {
-            return ['success' => false, 'error' => __('auth.err_password_complexity')];
+            return ['success' => false, 'code' => 422, 'error' => __('auth.err_password_complexity')];
         }
         if ($newPassword !== $newPasswordConfirmation) {
-            return ['success' => false, 'error' => __('auth.err_password_mismatch')];
+            return ['success' => false, 'code' => 422, 'error' => __('auth.err_password_mismatch')];
         }
 
         $record = $this->userRepo->findPasswordResetToken($cleanEmail);
         if (!$record) {
-            return ['success' => false, 'error' => __('auth.err_token_invalid_or_expired')];
+            return ['success' => false, 'code' => 422, 'error' => __('auth.err_token_invalid_or_expired')];
         }
 
-        // Check if token is older than 2 hours
-        $createdAt = strtotime((string)$record['created_at']);
-        if ($createdAt === false || (time() - $createdAt) > 7200) {
+        // Enforce 2-hour token expiration using consistent database clock
+        $ageSeconds = isset($record['age_seconds']) && is_numeric($record['age_seconds'])
+            ? (int)$record['age_seconds']
+            : ((($ts = strtotime((string)$record['created_at'])) !== false) ? (time() - $ts) : 999999);
+        if ($ageSeconds < 0 || $ageSeconds > 7200) {
             $this->userRepo->deletePasswordResetToken($cleanEmail);
-            return ['success' => false, 'error' => __('auth.err_token_invalid_or_expired')];
+            return ['success' => false, 'code' => 422, 'error' => __('auth.err_token_invalid_or_expired')];
         }
 
         // Constant-time token verification against stored SHA-256 hash
         $expectedHash = (string)$record['token'];
-        $actualHash = hash('sha256', $rawToken);
+        $actualHash = hash('sha256', $cleanToken);
 
         if (!hash_equals($expectedHash, $actualHash)) {
-            return ['success' => false, 'error' => __('auth.err_token_invalid_or_expired')];
+            return ['success' => false, 'code' => 422, 'error' => __('auth.err_token_invalid_or_expired')];
         }
 
         $user = $this->userRepo->findByEmail($cleanEmail);
         if (!$user) {
-            return ['success' => false, 'error' => __('auth.err_token_invalid_or_expired')];
+            return ['success' => false, 'code' => 422, 'error' => __('auth.err_token_invalid_or_expired')];
         }
 
-        // Update password and invalidate token
-        $this->userRepo->updatePassword((int)$user['id'], password_hash($newPassword, PASSWORD_DEFAULT));
+        $userId = (int)$user['id'];
+
+        // Update password and consume single-use token
+        $this->userRepo->updatePassword($userId, password_hash($newPassword, PASSWORD_DEFAULT));
         $this->userRepo->deletePasswordResetToken($cleanEmail);
 
-        return ['success' => true, 'error' => null];
+        // Invalidate ALL existing API bearer tokens for this user
+        try {
+            $tokenRepo = new \HajjPlatform\Repositories\TokenRepository();
+            $tokenRepo->revokeAllForUser($userId);
+        } catch (\Throwable $e) {
+            error_log('AuthService::resetPassword token revocation error: ' . $e->getMessage());
+        }
+
+        // Clear any current PHP session state
+        if (Session::has('auth_user_id') && (int)Session::get('auth_user_id') === $userId) {
+            Session::clearAuth();
+        }
+
+        // Audit completion (never storing passwords or tokens)
+        $this->userRepo->logAudit(
+            $userId,
+            'password_reset_completed',
+            'users',
+            $userId,
+            null,
+            ['tokens_revoked' => true]
+        );
+
+        return [
+            'success' => true,
+            'code'    => 200,
+            'error'   => null,
+            'message' => __('password_recovery.reset_success'),
+        ];
+    }
+
+    /**
+     * Stateless rate limiting for password reset requests:
+     * Maximum 5 requests per 15 minutes per email fingerprint or IP address.
+     */
+    private function isPasswordResetRateLimited(string $emailFingerprint, string $ipAddress): bool
+    {
+        try {
+            $db = \HajjPlatform\Core\Database::getConnection();
+            $stmt = $db->prepare("
+                SELECT COUNT(*)
+                FROM audit_logs
+                WHERE action = 'password_reset_requested'
+                  AND created_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+                  AND (
+                      ip_address = :ip
+                      OR new_values LIKE :fp
+                  )
+            ");
+            $stmt->execute([
+                ':ip' => $ipAddress,
+                ':fp' => '%"email_hash":"' . $emailFingerprint . '"%',
+            ]);
+            return (int)$stmt->fetchColumn() >= 5;
+        } catch (\Throwable $e) {
+            error_log('AuthService::isPasswordResetRateLimited error: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    private function recordPasswordResetAttempt(string $emailFingerprint, string $ipAddress, ?string $userAgent = null): void
+    {
+        try {
+            $db = \HajjPlatform\Core\Database::getConnection();
+            $stmt = $db->prepare("
+                INSERT INTO audit_logs (
+                    actor_user_id, action, entity_type, entity_id,
+                    old_values, new_values, ip_address, user_agent, created_at
+                ) VALUES (
+                    NULL, 'password_reset_requested', 'password_reset_tokens', 0,
+                    NULL, :new_values, :ip, :ua, NOW()
+                )
+            ");
+            $stmt->execute([
+                ':new_values' => json_encode(['email_hash' => $emailFingerprint], JSON_UNESCAPED_UNICODE),
+                ':ip'         => mb_substr($ipAddress, 0, 45),
+                ':ua'         => $userAgent ? mb_substr($userAgent, 0, 255) : null,
+            ]);
+        } catch (\Throwable $e) {
+            error_log('AuthService::recordPasswordResetAttempt error: ' . $e->getMessage());
+        }
     }
 
     // ----------------------------------------------------

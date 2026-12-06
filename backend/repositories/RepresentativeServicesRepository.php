@@ -349,8 +349,9 @@ class RepresentativeServicesRepository extends BaseRepository
     {
         try {
             $stmt = $this->db->query("
-                SELECT id, code, name_ar, name_en, category, icon, created_at
+                SELECT id, code, name_ar, name_en, description_ar, description_en, category, icon, created_at
                 FROM services
+                WHERE is_active = 1
                 ORDER BY id ASC
             ");
             return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -590,6 +591,100 @@ class RepresentativeServicesRepository extends BaseRepository
             return [
                 'success' => false,
                 'message' => 'حدث خطأ أثناء حذف الخدمة: ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Add or link an individual service to a campaign draft.
+     * Enforces ownership, campaign editability, service validity, and Step 5 synchronization.
+     *
+     * @param int $campaignId
+     * @param int $repUserId
+     * @param int $serviceId
+     * @param string|null $details
+     * @return array{success: bool, message: string, service_link_id?: int}
+     */
+    public function addCampaignService(int $campaignId, int $repUserId, int $serviceId, ?string $details = null): array
+    {
+        $campaign = (new CampaignSubmissionRepository())->getCampaignSubmissionForWizard($campaignId, $repUserId);
+        if (!$campaign) {
+            return [
+                'success' => false,
+                'message' => 'الحملة المحددة غير موجودة أو لا تملك صلاحية الوصول إليها.',
+            ];
+        }
+
+        $subStatus = $campaign['submission_status'] ?? $campaign['visibility_status'] ?? 'draft';
+        if (!in_array($subStatus, ['draft', 'changes_requested'], true)) {
+            return [
+                'success' => false,
+                'message' => 'لا يمكن إضافة خدمات لحملة ليست في حالة مسودة أو مطلوب تعديلها.',
+            ];
+        }
+
+        if ($serviceId <= 0) {
+            return [
+                'success' => false,
+                'message' => 'يرجى تحديد الخدمة الإضافية المراد إضافتها.',
+            ];
+        }
+
+        $srvCheck = $this->db->prepare("SELECT id FROM services WHERE id = :sid LIMIT 1");
+        $srvCheck->execute([':sid' => $serviceId]);
+        if (!$srvCheck->fetch()) {
+            return [
+                'success' => false,
+                'message' => 'الخدمة المحددة غير صالحة أو غير مسجلة بالمنصة.',
+            ];
+        }
+
+        try {
+            // Check if already linked
+            $checkStmt = $this->db->prepare("SELECT id FROM campaign_services WHERE campaign_id = :cid AND service_id = :sid LIMIT 1");
+            $checkStmt->execute([':cid' => $campaignId, ':sid' => $serviceId]);
+            $existingId = $checkStmt->fetchColumn();
+
+            if ($existingId) {
+                if ($details !== null && $details !== '') {
+                    $upStmt = $this->db->prepare("UPDATE campaign_services SET details_ar = :det WHERE id = :id");
+                    $upStmt->execute([':det' => $details, ':id' => (int)$existingId]);
+                }
+                $serviceLinkId = (int)$existingId;
+            } else {
+                $insStmt = $this->db->prepare("
+                    INSERT INTO campaign_services (
+                        campaign_id, service_id, is_included, details_ar, created_at
+                    ) VALUES (
+                        :cid, :sid, 1, :det, NOW()
+                    )
+                ");
+                $insStmt->execute([
+                    ':cid' => $campaignId,
+                    ':sid' => $serviceId,
+                    ':det' => ($details !== '' ? $details : null),
+                ]);
+                $serviceLinkId = (int)$this->db->lastInsertId();
+            }
+
+            // Synchronize Step 5 on active submission
+            if (!empty($campaign['submission_id'])) {
+                $countStmt = $this->db->prepare("SELECT COUNT(*) FROM campaign_services WHERE campaign_id = :cid");
+                $countStmt->execute([':cid' => $campaignId]);
+                $srvCount = (int)$countStmt->fetchColumn();
+                (new CampaignSubmissionRepository())->markStepCompleted((int)$campaign['submission_id'], 5, 'additional_services', ['count' => $srvCount]);
+            }
+
+            return [
+                'success'         => true,
+                'message'         => 'تمت إضافة الخدمة الإضافية بنجاح.',
+                'service_link_id' => $serviceLinkId,
+            ];
+        } catch (Throwable $e) {
+            error_log('RepresentativeServicesRepository::addCampaignService error: ' . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => 'حدث خطأ أثناء إضافة الخدمة: ' . $e->getMessage(),
             ];
         }
     }

@@ -519,11 +519,10 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                                 <!-- Actions -->
                                 <td style="text-align: center;">
-                                    <div style="display: inline-flex; align-items: center; gap: 0.35rem; justify-content: center;">
+                                    <div class="admin-table-actions">
                                         <!-- View -->
                                         <a href="<?= base_url('website/representative/services/view.php?id=' . (int)$record['id']) ?>" 
-                                           class="admin-btn admin-btn-outline" 
-                                           style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm);" 
+                                           class="admin-action-icon-btn admin-action-view" 
                                            title="<?= $isRtl ? 'عرض تفاصيل الخدمة' : 'View Service Details' ?>"
                                            aria-label="<?= $isRtl ? 'عرض تفاصيل الخدمة' : 'View Service Details' ?>">
                                             <?= icon('eye', 'icon-xs') ?>
@@ -532,8 +531,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                         <!-- Manage (Editable campaigns only) -->
                                         <?php if ($isEditable): ?>
                                             <a href="<?= base_url('website/representative/services/manage.php?campaign_id=' . (int)$record['campaign_id']) ?>" 
-                                               class="admin-btn admin-btn-outline" 
-                                               style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm);" 
+                                               class="admin-action-icon-btn admin-action-edit" 
                                                title="<?= $isRtl ? 'إدارة خدمات الحملة' : 'Manage Campaign Services' ?>"
                                                aria-label="<?= $isRtl ? 'إدارة خدمات الحملة' : 'Manage Campaign Services' ?>">
                                                 <?= icon('settings', 'icon-xs') ?>
@@ -541,11 +539,10 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                                             <!-- Delete Button triggering modal -->
                                             <button type="button" 
-                                                    class="admin-btn admin-btn-outline btn-delete-service" 
+                                                    class="admin-action-icon-btn admin-action-trash btn-delete-service" 
                                                     data-id="<?= (int)$record['id'] ?>" 
                                                     data-name="<?= e($serviceName) ?>"
                                                     data-campaign="<?= e($campName) ?>"
-                                                    style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: #dc2626; border-color: rgba(220, 38, 38, 0.25);" 
                                                     title="<?= $isRtl ? 'حذف الخدمة الإضافية' : 'Remove Service' ?>"
                                                     aria-label="<?= $isRtl ? 'حذف الخدمة الإضافية' : 'Remove Service' ?>">
                                                 <?= icon('trash', 'icon-xs') ?>

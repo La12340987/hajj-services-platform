@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 3) . '/backend/bootstrap.php';
 require_once dirname(__DIR__, 2) . '/includes/icons.php';
+require_once dirname(__DIR__, 2) . '/includes/media_manager.php';
 
 use HajjPlatform\Core\Session;
 use HajjPlatform\Lang\I18n;
@@ -186,7 +187,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
             <div style="margin-bottom: 2rem;">
                 <h3 style="font-size: 1.05rem; font-weight: 800; color: var(--admin-text-title); margin: 0 0 1.25rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--admin-border-subtle); display: flex; align-items: center; gap: 0.5rem;">
                     <?= icon('map-pin', 'icon-xs') ?>
-                    <span><?= $isRtl ? 'ارتباط الحملة وموقع السكن' : 'Campaign & Location Linkage' ?></span>
+                    <span><?= $isRtl ? 'ارتباط الحملة ونوع السكن' : 'Campaign & Location Linkage' ?></span>
                 </h3>
 
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">
@@ -420,6 +421,25 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
             </div>
         </form>
     </section>
+
+    <!-- Housing Media Section -->
+    <?php
+    $mediaRepo = new \HajjPlatform\Repositories\MediaRepository();
+    $housingMedia = $mediaRepo->getEntityMedia('campaign_housing', $housingId, 'housing');
+    ?>
+    <?= renderMediaManager(
+        'campaign_housing',
+        $housingId,
+        (int)$housing['campaign_id'],
+        'housing',
+        $housingMedia,
+        !empty($housing['is_editable']),
+        base_url('website/representative/media/action.php'),
+        'website/representative/accommodation/edit.php?id=' . $housingId,
+        $isRtl ? 'صور السكن' : 'Accommodation Images',
+        $isRtl ? 'أضف صورًا لهذا المقر السكني.' : 'Add images for this accommodation.',
+        false
+    ) ?>
 </div>
 
 <?php

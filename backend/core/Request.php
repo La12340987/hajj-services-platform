@@ -44,6 +44,15 @@ class Request
     private function captureHeaders(): array
     {
         $headers = [];
+        if (function_exists('apache_request_headers')) {
+            $apacheHeaders = apache_request_headers();
+            if (is_array($apacheHeaders)) {
+                foreach ($apacheHeaders as $key => $val) {
+                    $headers[strtolower((string)$key)] = (string)$val;
+                }
+            }
+        }
+
         foreach ($this->serverParams as $key => $val) {
             if (str_starts_with($key, 'HTTP_')) {
                 $headerName = strtolower(str_replace('_', '-', substr($key, 5)));
@@ -53,6 +62,15 @@ class Request
                 $headers[$headerName] = $val;
             }
         }
+
+        if (!isset($headers['authorization'])) {
+            if (!empty($this->serverParams['REDIRECT_HTTP_AUTHORIZATION'])) {
+                $headers['authorization'] = $this->serverParams['REDIRECT_HTTP_AUTHORIZATION'];
+            } elseif (!empty($this->serverParams['HTTP_AUTHORIZATION'])) {
+                $headers['authorization'] = $this->serverParams['HTTP_AUTHORIZATION'];
+            }
+        }
+
         return $headers;
     }
 

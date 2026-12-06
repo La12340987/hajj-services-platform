@@ -191,18 +191,18 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
     </section>
 
     <!-- 3. Search & Filter Toolbar -->
-    <section class="admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
-        <form method="GET" action="<?= base_url('website/admin/users/index.php') ?>" class="toolbar-form" role="search">
-            <div class="toolbar-main-row">
+    <section class="admin-filter-panel admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
+        <form method="GET" action="<?= base_url('website/admin/users/index.php') ?>" class="admin-filter-form toolbar-form" role="search">
+            <div class="admin-filter-grid toolbar-main-row">
                 <!-- Search Input -->
-                <div class="toolbar-search-box">
-                    <span class="toolbar-search-icon">
+                <div class="admin-filter-search toolbar-search-box">
+                    <span class="admin-filter-search-icon toolbar-search-icon">
                         <?= icon('search', 'icon-sm') ?>
                     </span>
                     <input 
                         type="search" 
                         name="search" 
-                        class="toolbar-search-input" 
+                        class="admin-filter-search-input toolbar-search-input" 
                         value="<?= e($search) ?>" 
                         placeholder="<?= $isRtl ? 'البحث بالاسم أو البريد الإلكتروني أو رقم الجوال...' : 'Search by name, email, or phone...' ?>"
                         aria-label="<?= $isRtl ? 'البحث في المستخدمين' : 'Search users' ?>"
@@ -213,7 +213,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <!-- Filter Dropdowns Cluster -->
                 <div class="toolbar-filter-cluster">
                     <!-- Role Filter -->
-                    <select name="role" class="admin-select" aria-label="<?= $isRtl ? 'الدور' : 'Role' ?>">
+                    <select name="role" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الدور' : 'Role' ?>">
                         <option value="all" <?= $role === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة الأدوار' : 'All Roles' ?></option>
                         <option value="pilgrim" <?= $role === 'pilgrim' ? 'selected' : '' ?>><?= $isRtl ? 'حاج / مستخدم' : 'Pilgrim / Visitor' ?></option>
                         <option value="campaign_representative" <?= $role === 'campaign_representative' ? 'selected' : '' ?>><?= $isRtl ? 'ممثل حملة' : 'Campaign Representative' ?></option>
@@ -221,14 +221,14 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Status Filter -->
-                    <select name="status" class="admin-select" aria-label="<?= $isRtl ? 'الحالة' : 'Status' ?>">
+                    <select name="status" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الحالة' : 'Status' ?>">
                         <option value="all" <?= $status === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة الحالات' : 'All Statuses' ?></option>
                         <option value="active" <?= $status === 'active' ? 'selected' : '' ?>><?= $isRtl ? 'نشط' : 'Active' ?></option>
                         <option value="suspended" <?= $status === 'suspended' ? 'selected' : '' ?>><?= $isRtl ? 'موقوف' : 'Suspended' ?></option>
                     </select>
 
                     <!-- Registration Date Filter -->
-                    <select name="date_range" class="admin-select" aria-label="<?= $isRtl ? 'تاريخ التسجيل' : 'Registration Date' ?>">
+                    <select name="date_range" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'تاريخ التسجيل' : 'Registration Date' ?>">
                         <?php foreach ($dateRangeLabels as $drKey => $drLbl): ?>
                             <option value="<?= e($drKey) ?>" <?= $dateRange === $drKey ? 'selected' : '' ?>>
                                 <?= e($isRtl ? $drLbl['ar'] : $drLbl['en']) ?>
@@ -238,7 +238,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
 
                     <!-- Company Filter (for representatives) -->
                     <?php if (!empty($companiesList)): ?>
-                        <select name="company_id" class="admin-select" aria-label="<?= $isRtl ? 'الشركة المرتبطة' : 'Linked Company' ?>">
+                        <select name="company_id" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الشركة المرتبطة' : 'Linked Company' ?>">
                             <option value="all" <?= $companyId === 'all' ? 'selected' : '' ?>><?= $isRtl ? 'كافة الشركات' : 'All Companies' ?></option>
                             <?php foreach ($companiesList as $comp): ?>
                                 <option value="<?= (int)$comp['id'] ?>" <?= (string)$companyId === (string)$comp['id'] ? 'selected' : '' ?>>
@@ -248,19 +248,20 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         </select>
                     <?php endif; ?>
 
-                    <!-- Filter Submit Button -->
-                    <button type="submit" class="admin-btn admin-btn-gold">
-                        <?= icon('filter', 'icon-xs') ?>
-                        <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
-                    </button>
+                    <!-- Action Buttons -->
+                    <div class="admin-filter-actions">
+                        <button type="submit" class="admin-btn admin-btn-gold admin-filter-submit">
+                            <?= icon('filter', 'icon-xs') ?>
+                            <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
+                        </button>
 
-                    <!-- Reset Filter Button -->
-                    <?php if ($hasActiveFilters): ?>
-                        <a href="<?= base_url('website/admin/users/index.php') ?>" class="admin-btn admin-btn-outline" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
-                            <?= icon('refresh', 'icon-xs') ?>
-                            <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
-                        </a>
-                    <?php endif; ?>
+                        <?php if ($hasActiveFilters): ?>
+                            <a href="<?= base_url('website/admin/users/index.php') ?>" class="admin-btn admin-btn-outline admin-filter-reset" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset filters' ?>">
+                                <?= icon('refresh', 'icon-xs') ?>
+                                <span><?= $isRtl ? 'إعادة ضبط' : 'Reset' ?></span>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </form>
@@ -304,6 +305,12 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                     
                                     $userEmail = trim((string)($item['email'] ?? ''));
                                     $userPhone = trim((string)($item['phone'] ?? ''));
+
+                                    $userAvatarSrc = !empty($item['avatar_url'])
+                                        ? ((str_starts_with($item['avatar_url'], 'http') || str_starts_with($item['avatar_url'], '/')) 
+                                            ? $item['avatar_url'] 
+                                            : base_url($item['avatar_url']))
+                                        : null;
                                     
                                     $roleCode = $item['role_code'] ?? 'pilgrim';
                                     $roleMeta = $roleMetadata[$roleCode] ?? [
@@ -328,11 +335,16 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                         : '—';
                                 ?>
                                 <tr>
-                                    <!-- User Column (Display Name + Initial + ID) -->
+                                    <!-- User Column (Display Name + Avatar/Initial + ID) -->
                                     <td>
                                         <div class="review-user-cell">
-                                            <div class="review-avatar-box" aria-hidden="true">
-                                                <?= e($userInitial) ?>
+                                            <div class="review-avatar-box user-avatar-circle" aria-hidden="true">
+                                                <?php if ($userAvatarSrc): ?>
+                                                    <img src="<?= e($userAvatarSrc) ?>" alt="" class="user-avatar-img" onerror="this.onerror=null; this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';">
+                                                    <span class="user-avatar-fallback" style="display: none;"><?= e($userInitial) ?></span>
+                                                <?php else: ?>
+                                                    <span class="user-avatar-fallback"><?= e($userInitial) ?></span>
+                                                <?php endif; ?>
                                             </div>
                                             <div class="review-user-info">
                                                 <span class="review-user-name">

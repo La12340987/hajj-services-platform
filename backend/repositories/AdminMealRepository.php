@@ -114,11 +114,12 @@ class AdminMealRepository extends BaseRepository
     {
         try {
             $stmt = $this->db->query("
-                SELECT id, campaign_name_ar, campaign_name_en 
-                FROM campaigns 
-                ORDER BY campaign_name_ar ASC
+                SELECT c.id, c.campaign_name_ar, c.campaign_name_en, c.company_id, co.name_ar AS company_name
+                FROM campaigns c
+                LEFT JOIN companies co ON c.company_id = co.id
+                ORDER BY c.campaign_name_ar ASC
             ");
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable $e) {
             error_log('AdminMealRepository::getCampaignsList error: ' . $e->getMessage());
             return [];
@@ -205,7 +206,7 @@ class AdminMealRepository extends BaseRepository
                 FROM campaign_meals cm
                 JOIN campaigns c ON cm.campaign_id = c.id
                 LEFT JOIN companies co ON c.company_id = co.id
-                JOIN meal_types mt ON cm.meal_type_id = mt.id
+                LEFT JOIN meal_types mt ON cm.meal_type_id = mt.id
                 LEFT JOIN verification_records vr ON (
                     vr.entity_type IN ('campaign_meals', 'meals', 'catering') 
                     AND vr.entity_id = cm.id 
@@ -261,7 +262,7 @@ class AdminMealRepository extends BaseRepository
                 FROM campaign_meals cm
                 JOIN campaigns c ON cm.campaign_id = c.id
                 LEFT JOIN companies co ON c.company_id = co.id
-                JOIN meal_types mt ON cm.meal_type_id = mt.id
+                LEFT JOIN meal_types mt ON cm.meal_type_id = mt.id
                 LEFT JOIN verification_records vr ON (
                     vr.entity_type IN ('campaign_meals', 'meals', 'catering') 
                     AND vr.entity_id = cm.id 
@@ -328,7 +329,7 @@ class AdminMealRepository extends BaseRepository
                 FROM campaign_meals cm
                 JOIN campaigns c ON cm.campaign_id = c.id
                 LEFT JOIN companies co ON c.company_id = co.id
-                JOIN meal_types mt ON cm.meal_type_id = mt.id
+                LEFT JOIN meal_types mt ON cm.meal_type_id = mt.id
                 LEFT JOIN verification_records vr ON (
                     vr.entity_type IN ('campaign_meals', 'meals', 'catering') 
                     AND vr.entity_id = cm.id 
@@ -344,6 +345,138 @@ class AdminMealRepository extends BaseRepository
         } catch (Throwable $e) {
             error_log('AdminMealRepository::findById error: ' . $e->getMessage());
             return null;
+        }
+    }
+
+    /**
+     * Create a new campaign meal record directly by an Administrator.
+     *
+     * @param array<string, mixed> $data
+     * @param int $adminUserId
+     * @param string|null $ipAddress
+     * @param string|null $userAgent
+     * @return array{success: bool, message?: string, id?: int, campaign_id?: int}
+     */
+    public function createMeal(
+        array $data,
+        int $adminUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): array {
+        $campaignId = (int)($data['campaign_id'] ?? 0);
+        if ($campaignId <= 0) {
+            return ['success' => false, 'message' => 'يجب تحديد الحملة التابع لها سجل الإعاشة.'];
+        }
+
+        // Verify campaign exists
+        $campStmt = $this->db->prepare("SELECT id, company_id, campaign_name_ar FROM campaigns WHERE id = :id LIMIT 1");
+        $campStmt->execute([':id' => $campaignId]);
+        $campaign = $campStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$campaign) {
+            return ['success' => false, 'message' => 'الحملة المحددة غير موجودة في النظام.'];
+        }
+
+        // Verify meal_type_id exists
+        $mealTypeId = (int)($data['meal_type_id'] ?? 0);
+        if ($mealTypeId <= 0) {
+            return ['success' => false, 'message' => 'يجب اختيار نوع الوجبة.'];
+        }
+        $typeStmt = $this->db->prepare("SELECT id, name_ar FROM meal_types WHERE id = :id LIMIT 1");
+        $typeStmt->execute([':id' => $mealTypeId]);
+        $mealType = $typeStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$mealType) {
+            return ['success' => false, 'message' => 'نوع الوجبة المحدد غير صالح.'];
+        }
+
+        $rawCat = trim((string)($data['meal_category'] ?? 'fresh_buffet'));
+        $validCats = ['packaged', 'fresh_buffet', 'snack_box', 'other'];
+        $mealCategory = in_array($rawCat, $validCats, true) ? $rawCat : 'fresh_buffet';
+
+        $nameAr = trim((string)($data['meal_name_ar'] ?? ''));
+        if ($nameAr === '') {
+            return ['success' => false, 'message' => 'عنوان وجبة / باقة الإعاشة (بالعربية) مطلوب.'];
+        }
+        if (mb_strlen($nameAr) > 150) {
+            return ['success' => false, 'message' => 'عنوان الوجبة بالعربية يجب ألا يتجاوز 150 حرفاً.'];
+        }
+
+        $nameEn = trim((string)($data['meal_name_en'] ?? ''));
+        if ($nameEn === '') {
+            $nameEn = $nameAr;
+        } elseif (mb_strlen($nameEn) > 150) {
+            return ['success' => false, 'message' => 'عنوان الوجبة بالإنجليزية يجب ألا يتجاوز 150 حرفاً.'];
+        }
+
+        $servingTime = !empty($data['serving_time']) ? trim((string)$data['serving_time']) : null;
+        $daysAvailable = !empty($data['days_available']) ? trim((string)$data['days_available']) : null;
+        $dietaryNotes = !empty($data['dietary_notes']) ? trim((string)$data['dietary_notes']) : null;
+        $includedInPrice = isset($data['included_in_price']) && ((string)$data['included_in_price'] === '1' || $data['included_in_price'] === true) ? 1 : 0;
+        $notesAr = !empty($data['notes_ar']) ? trim((string)$data['notes_ar']) : null;
+        $notesEn = !empty($data['notes_en']) ? trim((string)$data['notes_en']) : null;
+
+        try {
+            $this->beginTransaction();
+
+            $sql = "
+                INSERT INTO campaign_meals (
+                    campaign_id, meal_type_id, meal_category, meal_name_ar, meal_name_en,
+                    serving_time, days_available, dietary_notes, included_in_price,
+                    notes_ar, notes_en, created_at, updated_at
+                ) VALUES (
+                    :camp_id, :meal_type_id, :cat, :name_ar, :name_en,
+                    :serving_time, :days, :dietary, :included,
+                    :notes_ar, :notes_en, NOW(), NOW()
+                )
+            ";
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute([
+                ':camp_id'      => $campaignId,
+                ':meal_type_id' => $mealTypeId,
+                ':cat'          => $mealCategory,
+                ':name_ar'      => $nameAr,
+                ':name_en'      => $nameEn,
+                ':serving_time' => $servingTime,
+                ':days'         => $daysAvailable,
+                ':dietary'      => $dietaryNotes,
+                ':included'     => $includedInPrice,
+                ':notes_ar'     => $notesAr,
+                ':notes_en'     => $notesEn,
+            ]);
+            $mealId = (int)$this->db->lastInsertId();
+
+            // Audit log
+            $auditStmt = $this->db->prepare("
+                INSERT INTO audit_logs (
+                    actor_user_id, action, entity_type, entity_id, old_values, new_values, ip_address, user_agent, created_at
+                ) VALUES (
+                    :uid, 'admin_create_meal', 'campaign_meals', :eid, NULL, :nval, :ip, :ua, NOW()
+                )
+            ");
+            $auditStmt->execute([
+                ':uid'  => $adminUserId,
+                ':eid'  => $mealId,
+                ':nval' => json_encode([
+                    'campaign_id'   => $campaignId,
+                    'meal_type_id'  => $mealTypeId,
+                    'meal_category' => $mealCategory,
+                    'meal_name_ar'  => $nameAr,
+                ], JSON_UNESCAPED_UNICODE),
+                ':ip'   => $ipAddress,
+                ':ua'   => $userAgent,
+            ]);
+
+            $this->commit();
+
+            return [
+                'success'     => true,
+                'id'          => $mealId,
+                'campaign_id' => $campaignId,
+                'message'     => 'تمت إضافة سجل الإعاشة بنجاح.',
+            ];
+        } catch (Throwable $e) {
+            $this->rollBack();
+            error_log('AdminMealRepository::createMeal error: ' . $e->getMessage());
+            return ['success' => false, 'message' => 'تعذر حفظ سجل الإعاشة: ' . $e->getMessage()];
         }
     }
 }

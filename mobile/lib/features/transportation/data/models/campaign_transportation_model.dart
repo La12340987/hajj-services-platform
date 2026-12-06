@@ -1,3 +1,6 @@
+import 'package:flutter/widgets.dart';
+import '../../../../app/localization/app_localization.dart';
+
 /// Campaign Transportation Model
 /// Mirrors fields from `TransportationRepository::getAllPublished` and `TransportationApiController`
 class CampaignTransportationModel {
@@ -20,10 +23,13 @@ class CampaignTransportationModel {
   final String? modeNameAr;
   final String? modeNameEn;
   final String? modeCode;
+  final String? campaignSlug;
   final String? campaignNameAr;
   final String? campaignNameEn;
   final String? companyNameAr;
   final String? companyNameEn;
+  final String? verificationSummary;
+  final String? visibilityStatus;
 
   const CampaignTransportationModel({
     required this.id,
@@ -43,14 +49,55 @@ class CampaignTransportationModel {
     this.modeNameAr,
     this.modeNameEn,
     this.modeCode,
+    this.campaignSlug,
     this.campaignNameAr,
     this.campaignNameEn,
     this.companyNameAr,
     this.companyNameEn,
+    this.verificationSummary,
+    this.visibilityStatus,
   });
+
+  bool get isPublished => visibilityStatus == 'published';
 
   String localizedModeName(String langCode) =>
       langCode == 'en' ? (modeNameEn ?? '') : (modeNameAr ?? '');
+
+  String localizedCampaignName(String langCode) {
+    if (langCode == 'en') {
+      return (campaignNameEn != null && campaignNameEn!.isNotEmpty)
+          ? campaignNameEn!
+          : (campaignNameAr ?? '');
+    }
+    return (campaignNameAr != null && campaignNameAr!.isNotEmpty)
+        ? campaignNameAr!
+        : (campaignNameEn ?? '');
+  }
+
+  String localizedCompanyName(String langCode) {
+    if (langCode == 'en') {
+      return (companyNameEn != null && companyNameEn!.isNotEmpty)
+          ? companyNameEn!
+          : (companyNameAr ?? '');
+    }
+    return (companyNameAr != null && companyNameAr!.isNotEmpty)
+        ? companyNameAr!
+        : (companyNameEn ?? '');
+  }
+
+  String localizedRouteType(BuildContext context) {
+    switch (routeType?.toLowerCase()) {
+      case 'city_to_makkah':
+        return context.tr('transportation.route_city_to_makkah');
+      case 'holy_sites_corridor':
+        return context.tr('transportation.route_holy_sites_corridor');
+      case 'internal_shuttle':
+        return context.tr('transportation.route_internal_shuttle');
+      case 'other':
+      default:
+        return context.tr('transportation.route_other');
+    }
+  }
 
   factory CampaignTransportationModel.fromJson(Map<String, dynamic> json) {
     return CampaignTransportationModel(
@@ -77,10 +124,13 @@ class CampaignTransportationModel {
       modeNameAr: json['mode_name_ar']?.toString(),
       modeNameEn: json['mode_name_en']?.toString(),
       modeCode: json['mode_code']?.toString(),
+      campaignSlug: json['campaign_slug']?.toString(),
       campaignNameAr: json['campaign_name_ar']?.toString(),
       campaignNameEn: json['campaign_name_en']?.toString(),
       companyNameAr: json['company_name_ar']?.toString(),
       companyNameEn: json['company_name_en']?.toString(),
+      verificationSummary: json['verification_summary']?.toString(),
+      visibilityStatus: json['visibility_status']?.toString(),
     );
   }
 
@@ -103,11 +153,13 @@ class CampaignTransportationModel {
       'mode_name_ar': modeNameAr,
       'mode_name_en': modeNameEn,
       'mode_code': modeCode,
+      'campaign_slug': campaignSlug,
       'campaign_name_ar': campaignNameAr,
       'campaign_name_en': campaignNameEn,
       'company_name_ar': companyNameAr,
       'company_name_en': companyNameEn,
+      'verification_summary': verificationSummary,
+      'visibility_status': visibilityStatus,
     };
   }
 }
-

@@ -71,6 +71,24 @@ if ($actionType === 'approve') {
     );
 
     if ($success) {
+        // Real Event-Driven Notification for Representative
+        try {
+            require_once $projectRoot . '/backend/repositories/NotificationRepository.php';
+            $notifRepo = new NotificationRepository();
+            $notifRepo->notifyUser(
+                $userId,
+                'rep_request_approved',
+                'تم اعتماد حسابك كممثل حملة رسمي',
+                'وافقت إدارة المنظومة على طلب اعتماد حسابك، ويمكنك الآن إدارة الحملات والخدمات من لوحة التحكم.',
+                'website/representative/index.php',
+                'users',
+                $userId,
+                $adminUserId
+            );
+        } catch (\Throwable $ne) {
+            error_log('Notification error: ' . $ne->getMessage());
+        }
+
         Session::set('rep_flash', [
             'type' => 'success',
             'message_ar' => 'تمت الموافقة على حساب ممثل الحملة بنجاح، وأصبح مؤهلاً لدخول بوابة الممثلين.',
@@ -103,6 +121,24 @@ if ($actionType === 'approve') {
     );
 
     if ($success) {
+        // Real Event-Driven Notification for Representative
+        try {
+            require_once $projectRoot . '/backend/repositories/NotificationRepository.php';
+            $notifRepo = new NotificationRepository();
+            $notifRepo->notifyUser(
+                $userId,
+                'rep_request_rejected',
+                'قرار بشأن طلب اعتماد حساب ممثل الحملة',
+                'تم مراجعة طلب اعتماد حسابك وتبين تعذر قبوله للسبب التالي: ' . $rejectionReason,
+                'website/account.php',
+                'users',
+                $userId,
+                $adminUserId
+            );
+        } catch (\Throwable $ne) {
+            error_log('Notification error: ' . $ne->getMessage());
+        }
+
         Session::set('rep_flash', [
             'type' => 'success',
             'message_ar' => 'تم رفض طلب حساب ممثل الحملة بنجاح مع حفظ سبب الرفض.',

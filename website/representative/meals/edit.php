@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 3) . '/backend/bootstrap.php';
 require_once dirname(__DIR__, 2) . '/includes/icons.php';
+require_once dirname(__DIR__, 2) . '/includes/media_manager.php';
 
 use HajjPlatform\Core\Session;
 use HajjPlatform\Lang\I18n;
@@ -372,6 +373,25 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
             </div>
         </form>
     </section>
+
+    <!-- Meal Media Section -->
+    <?php
+    $mediaRepo = new \HajjPlatform\Repositories\MediaRepository();
+    $mealMedia = $mediaRepo->getEntityMedia('campaign_meal', $mealId, 'meal');
+    ?>
+    <?= renderMediaManager(
+        'campaign_meal',
+        $mealId,
+        (int)$meal['campaign_id'],
+        'meal',
+        $mealMedia,
+        !empty($meal['is_editable']),
+        base_url('website/representative/media/action.php'),
+        'website/representative/meals/edit.php?id=' . $mealId,
+        $isRtl ? 'صور خدمة الإعاشة والوجبات' : 'Meal Images',
+        $isRtl ? 'أضف صورًا لخدمة الوجبات والإعاشة المرفقة بهذه الباقة.' : 'Add images for the meal and catering service for this package.',
+        false
+    ) ?>
 </div>
 
 <?php

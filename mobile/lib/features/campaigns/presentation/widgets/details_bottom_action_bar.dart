@@ -67,7 +67,9 @@ class DetailsBottomActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final hasUrl = details.externalRegistration.isAvailable &&
+    final isHistorical = details.isHistorical;
+    final hasUrl = !isHistorical &&
+        details.externalRegistration.isAvailable &&
         details.externalRegistration.url != null &&
         details.externalRegistration.url!.isNotEmpty;
 
@@ -154,17 +156,22 @@ class DetailsBottomActionBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
 
-                // 3. Official External Registration CTA
+                // 3. Official External Registration CTA (disabled for historical campaigns)
                 Expanded(
                   child: SizedBox(
                     height: 48,
                     child: ElevatedButton(
+                      key: const Key('details_registration_cta_btn'),
                       onPressed: hasUrl ? () => _launchExternalRegistration(context) : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isDark ? AppColors.gold : AppColors.deepEmerald,
                         foregroundColor: isDark ? AppColors.darkSurface : Colors.white,
-                        disabledBackgroundColor: isDark ? Colors.white12 : Colors.black12,
-                        disabledForegroundColor: isDark ? Colors.white38 : Colors.black38,
+                        disabledBackgroundColor: isHistorical
+                            ? Colors.amber.shade700.withValues(alpha: isDark ? 0.2 : 0.14)
+                            : (isDark ? Colors.white12 : Colors.black12),
+                        disabledForegroundColor: isHistorical
+                            ? (isDark ? Colors.amber.shade200 : Colors.amber.shade900)
+                            : (isDark ? Colors.white38 : Colors.black38),
                         elevation: 0,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -172,11 +179,17 @@ class DetailsBottomActionBar extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
+                          if (isHistorical) ...[
+                            const Icon(Icons.history_rounded, size: 15),
+                            const SizedBox(width: 5),
+                          ],
                           Flexible(
                             child: Text(
-                              hasUrl
-                                  ? context.tr('details.official_registration_cta')
-                                  : context.tr('details.official_registration_unavailable'),
+                              isHistorical
+                                  ? context.tr('historical.previous_season_badge')
+                                  : (hasUrl
+                                      ? context.tr('details.official_registration_cta')
+                                      : context.tr('details.official_registration_unavailable')),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -199,13 +212,17 @@ class DetailsBottomActionBar extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              context.tr('details.registration_notice'),
-              maxLines: 1,
+              isHistorical
+                  ? context.tr('historical.registration_closed_notice')
+                  : context.tr('details.registration_notice'),
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 9.5,
-                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                color: isHistorical
+                    ? (isDark ? Colors.amber.shade200 : Colors.amber.shade900)
+                    : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
               ),
             ),
           ],

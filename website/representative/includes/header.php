@@ -15,17 +15,17 @@ $currentUri = current_url();
 $user = $user ?? auth();
 $userInitials = mb_substr($user['full_name'] ?? 'م', 0, 1, 'UTF-8');
 
-// Operational Alerts for Representative Bell
-if (!isset($repAlerts) && isset($user['id'])) {
-    try {
-        $repAlertRepo = $repDashboardRepo ?? new \HajjPlatform\Repositories\RepresentativeDashboardRepository();
-        $repAlerts = $repAlertRepo->getOperationalAlerts((int)$user['id'], 10);
-    } catch (\Throwable) {
-        $repAlerts = ['count' => 0, 'items' => []];
-    }
+// Operational Alerts & Event-driven Notifications for Representative Bell
+require_once dirname(__DIR__, 3) . '/backend/repositories/NotificationRepository.php';
+try {
+    $notifRepo = new \HajjPlatform\Repositories\NotificationRepository();
+    $repUserId = (int)($user['id'] ?? 0);
+    $alertCount = $notifRepo->getUnreadCount($repUserId);
+    $alertItems = $notifRepo->getLatest($repUserId, 8);
+} catch (\Throwable) {
+    $alertCount = 0;
+    $alertItems = [];
 }
-$alertCount = (int)($repAlerts['count'] ?? 0);
-$alertItems = $repAlerts['items'] ?? [];
 ?>
 
 <header class="admin-top-header" role="banner">
@@ -96,11 +96,20 @@ $alertItems = $repAlerts['items'] ?? [];
                 <div class="header-notifications-dropdown-header">
                     <div class="header-notifications-title-wrap">
                         <span class="header-notifications-title"><?= $isRtl ? 'الإشعارات' : 'Notifications' ?></span>
-                        <?php if ($alertCount > 0): ?>
-                            <span class="header-notifications-badge">
-                                <?= $isRtl ? $alertCount . ' تنبيه' : $alertCount . ' actionable' ?>
-                            </span>
-                        <?php endif; ?>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <?php if ($alertCount > 0): ?>
+                                <span class="header-notifications-badge">
+                                    <?= $isRtl ? $alertCount . ' غير مقروء' : $alertCount . ' unread' ?>
+                                </span>
+                                <form action="<?= base_url('website/notifications/mark_all_read.php') ?>" method="POST" style="margin: 0;">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="return_url" value="<?= e(current_url()) ?>">
+                                    <button type="submit" class="header-notifications-mark-read-btn" title="<?= $isRtl ? 'تحديد الكل كمقروء' : 'Mark all as read' ?>">
+                                        <?= $isRtl ? 'تحديد الكل كمقروء' : 'Mark all as read' ?>
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                        </div>
                     </div>
                 </div>
 
@@ -121,60 +130,51 @@ $alertItems = $repAlerts['items'] ?? [];
                     <?php else: ?>
                         <?php foreach ($alertItems as $item): ?>
                             <?php 
-                                $isCompany = !empty($item['is_company_alert']);
-                                $status = $item['submission_status'] ?? 'draft';
-                                $isActionRequired = in_array($status, ['changes_requested', 'rejected'], true);
-                                $isPublished = ($item['visibility_status'] ?? '') === 'published';
-                                $campId = (int)($item['campaign_id'] ?? 0);
-                                $feedbackAction = $item['feedback_action'] ?? $status;
-
-                                if ($isCompany) {
-                                    $campTitle = $isRtl 
-                                        ? ($item['campaign_name_ar'] ?: 'منشأة الحج') 
-                                        : ($item['campaign_name_en'] ?: 'Hajj Company');
-                                    $alertUrl = base_url('website/representative/company/index.php');
-                                    $alertText = match($status) {
-                                        'changes_requested' => ($isRtl ? 'مطلوب تعديلات على بيانات المنشأة' : 'Changes requested on company profile'),
-                                        'rejected'          => ($isRtl ? 'تم رفض اعتماد المنشأة' : 'Company profile rejected'),
-                                        'approved'          => ($isRtl ? 'تم اعتماد المنشأة بنجاح' : 'Company profile approved'),
-                                        default             => ($isRtl ? 'تحديث حالة المنشأة' : 'Company status update')
-                                    };
-                                } else {
-                                    $campTitle = $isRtl 
-                                        ? ($item['campaign_name_ar'] ?: $item['campaign_name_en'] ?: ('حملة رقم #' . ($campId ?: $item['submission_id'])))
-                                        : ($item['campaign_name_en'] ?: $item['campaign_name_ar'] ?: ('Campaign #' . ($campId ?: $item['submission_id'])));
-
-                                    if ($status === 'changes_requested' || $feedbackAction === 'changes_requested') {
-                                        $alertUrl = $campId > 0 
-                                            ? base_url('website/representative/campaigns/edit.php?id=' . $campId)
-                                            : base_url('website/representative/campaigns/index.php?status=changes_requested');
-                                        $alertText = $isRtl ? 'مطلوب مراجعة وتعديل بيانات الحملة' : 'Changes requested by administration';
-                                    } elseif ($status === 'rejected' || $feedbackAction === 'rejected') {
-                                        $alertUrl = base_url('website/representative/campaigns/index.php?status=rejected');
-                                        $alertText = $isRtl ? 'تم رفض طلب نشر الحملة' : 'Campaign publication rejected';
-                                    } elseif ($status === 'approved' || $feedbackAction === 'approved') {
-                                        $alertUrl = base_url('website/representative/campaigns/index.php?status=approved');
-                                        $alertText = $isRtl ? 'تمت الموافقة على الحملة وبانتظار النشر' : 'Campaign approved awaiting publication';
-                                    } elseif ($isPublished || $feedbackAction === 'published') {
-                                        $alertUrl = base_url('website/representative/campaigns/index.php?status=published');
-                                        $alertText = $isRtl ? 'تم نشر الحملة بنجاح' : 'Campaign published';
-                                    } else {
-                                        $alertUrl = base_url('website/representative/campaigns/index.php');
-                                        $alertText = $isRtl ? 'تحديث حالة الحملة' : 'Campaign status update';
-                                    }
-                                }
+                                $isUnread = empty($item['read_at']);
+                                $itemUrl = base_url('website/notifications/read.php?id=' . (int)$item['id']);
+                                $nType = (string)$item['type'];
+                                
+                                $iconName = match(true) {
+                                    str_contains($nType, 'approved') || str_contains($nType, 'publish') => 'check-circle',
+                                    str_contains($nType, 'changes') || str_contains($nType, 'rejected') => 'alert-circle',
+                                    str_contains($nType, 'review') => 'clock',
+                                    str_contains($nType, 'campaign') => 'clipboard',
+                                    str_contains($nType, 'company') => 'building',
+                                    default => 'bell'
+                                };
+                                
+                                $timeStr = !empty($item['created_at']) ? date('Y-m-d H:i', strtotime($item['created_at'])) : '';
                             ?>
-                            <a href="<?= $alertUrl ?>" class="header-notification-item" role="menuitem">
-                                <div class="header-notification-icon <?= $isActionRequired ? 'is-camp' : 'is-rep' ?>">
-                                    <?= icon($isActionRequired ? 'alert-triangle' : ($isCompany ? 'building' : 'check-circle'), 'icon-xs') ?>
+                            <a href="<?= e($itemUrl) ?>" class="header-notification-item <?= $isUnread ? 'is-unread' : '' ?>" role="menuitem">
+                                <div class="header-notification-icon">
+                                    <?= icon($iconName, 'icon-sm') ?>
                                 </div>
                                 <div class="header-notification-content">
-                                    <span class="header-notification-text"><?= e($campTitle) ?></span>
-                                    <span class="header-notification-time"><?= e($alertText) ?></span>
+                                    <div class="header-notification-item-title" style="display: flex; align-items: center; gap: 0.35rem;">
+                                        <?php if ($isUnread): ?>
+                                            <span style="width: 6px; height: 6px; border-radius: 50%; background: var(--color-primary, #184734); flex-shrink: 0;"></span>
+                                        <?php endif; ?>
+                                        <span><?= e($item['title']) ?></span>
+                                    </div>
+                                    <div class="header-notification-item-sub"><?= e(mb_substr($item['message'], 0, 85)) ?><?= mb_strlen($item['message']) > 85 ? '...' : '' ?></div>
+                                    <?php if ($timeStr): ?>
+                                        <div class="header-notification-item-time">
+                                            <?= icon('clock', 'icon-xs') ?>
+                                            <span><?= e($timeStr) ?></span>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
                             </a>
                         <?php endforeach; ?>
                     <?php endif; ?>
+                </div>
+
+                <!-- Footer Action to View All Notifications -->
+                <div class="header-notifications-dropdown-footer">
+                    <a href="<?= base_url('website/representative/notifications/index.php') ?>" class="header-notifications-view-all">
+                        <span><?= $isRtl ? 'عرض جميع الإشعارات' : 'View all notifications' ?></span>
+                        <?= icon($isRtl ? 'arrow-left' : 'arrow-right', 'icon-xs') ?>
+                    </a>
                 </div>
             </div>
         </div>

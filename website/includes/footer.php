@@ -21,12 +21,12 @@ $platformEmail = $stmtEmail->fetchColumn();
     <div id="compare-tray" class="compare-floating-tray" style="display: none;" role="region" aria-label="Comparison Tray">
         <div class="container compare-tray-flex">
             <div style="display: flex; align-items: center; gap: 0.75rem;">
-                <span class="compare-tray-badge" id="compare-count-badge">0</span>
+                <span class="compare-tray-badge" id="compare-count-badge" aria-live="polite">0</span>
                 <span style="font-weight: 700; font-size: 0.92rem;" id="compare-tray-label"><?= e(__('catalog.compare_tray_title')) ?></span>
             </div>
             <div style="display: flex; gap: 0.5rem; align-items: center;">
-                <button type="button" id="compare-clear-btn" class="btn btn-outline btn-sm"><?= e(__('common.close')) ?></button>
-                <a href="<?= base_url('website/compare/index.php') ?>" id="compare-launch-btn" class="btn btn-primary btn-sm disabled" aria-disabled="true">
+                <button type="button" id="compare-clear-btn" class="btn btn-outline btn-sm" aria-label="<?= e(__('catalog.clear_filters') ?? 'مسح الكل') ?>"><?= e(__('common.close')) ?></button>
+                <a href="<?= base_url('website/compare/index.php') ?>" id="compare-launch-btn" class="btn btn-primary btn-sm disabled" aria-disabled="true" data-compare-url="<?= base_url('website/compare/index.php') ?>" data-label-template="<?= e(__('catalog.compare_btn', ['count' => ':count'])) ?>">
                     <?= e(__('catalog.compare_btn', ['count' => 0])) ?>
                 </a>
             </div>
@@ -75,17 +75,19 @@ $platformEmail = $stmtEmail->fetchColumn();
                         <li><a href="<?= base_url('website/transportation/index.php') ?>"><?= e(__('nav.transportation')) ?></a></li>
                         <li><a href="<?= base_url('website/meals/index.php') ?>"><?= e(__('nav.meals')) ?></a></li>
                         <li><a href="<?= base_url('website/compare/index.php') ?>"><?= e(__('nav.compare')) ?></a></li>
+                        <li><a href="<?= base_url('website/app/') ?>"><?= e(__('footer.app_link')) ?></a></li>
                     </ul>
                 </div>
 
                 <!-- Column 3: Trust & Transparency -->
                 <div>
-                    <h4 class="footer-col-title"><?= $isRtl ? 'الشفافية والتوثيق' : 'Trust & Provenance' ?></h4>
+                    <h4 class="footer-col-title"><?= $isRtl ? 'الشفافية والتوثيق' : 'Transparency & Verification' ?></h4>
                     <ul class="footer-links-list">
-                        <li><a href="<?= base_url('website/index.php#why-hajjk') ?>"><?= e(__('home.why_transparency')) ?></a></li>
-                        <li><a href="<?= base_url('website/index.php#why-hajjk') ?>"><?= e(__('home.why_comparison')) ?></a></li>
-                        <li><a href="<?= base_url('website/index.php#why-hajjk') ?>"><?= e(__('home.why_no_invented')) ?></a></li>
-                        <li><a href="<?= base_url('website/guide/index.php') ?>"><?= e(__('nav.guide')) ?></a></li>
+                        <li><a href="<?= base_url('website/index.php#why-hajjk') ?>"><?= $isRtl ? 'شفافية وتوثيق' : 'Transparency & Verification' ?></a></li>
+                        <li><a href="<?= base_url('website/index.php#why-hajjk') ?>"><?= $isRtl ? 'مقارنة موضوعية' : 'Objective Comparison' ?></a></li>
+                        <li><a href="<?= base_url('website/index.php#why-hajjk') ?>"><?= $isRtl ? 'لا بيانات مختلقة' : 'No Fabricated Data' ?></a></li>
+                        <li><a href="<?= base_url('website/guide/index.php') ?>"><?= $isRtl ? 'دليل الحج' : 'Hajj Guide' ?></a></li>
+                        <li><a href="<?= base_url('website/contact/index.php') ?>"><?= $isRtl ? 'تواصل معنا' : 'Contact Us' ?></a></li>
                     </ul>
                 </div>
 
@@ -116,6 +118,6 @@ $platformEmail = $stmtEmail->fetchColumn();
 
     <!-- Core Scripts -->
     <script src="<?= asset_url('js/i18n.js') ?>"></script>
-    <script src="<?= asset_url('js/main.js') ?>"></script>
+    <script src="<?= asset_url('js/main.js') . '?v=' . filemtime(dirname(__DIR__) . '/js/main.js') ?>"></script>
 </body>
 </html>

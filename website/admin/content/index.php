@@ -252,7 +252,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                             <!-- Main Logo Card -->
                             <div class="cms-upload-box">
                                 <label class="cms-field-label" style="margin-bottom: 0.5rem;"><?= $isRtl ? 'الشعار الرئيسي (Logo)' : 'Primary Logo' ?></label>
-                                <div style="width: 100%; height: 60px; background: var(--admin-bg-surface); border: 1px solid var(--admin-border-subtle); border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; padding: 0.25rem 0.5rem; overflow: hidden;">
+                                <div id="preview_box_platform_logo_url" style="width: 100%; height: 60px; background: var(--admin-bg-surface); border: 1px solid var(--admin-border-subtle); border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; padding: 0.25rem 0.5rem; overflow: hidden;">
                                     <?php if (!empty($branding['platform_logo_url'])): ?>
                                         <img src="<?= base_url($branding['platform_logo_url']) ?>" alt="Logo" style="max-height: 48px; max-width: 100%; object-fit: contain;">
                                     <?php else: ?>
@@ -262,14 +262,27 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                         </div>
                                     <?php endif; ?>
                                 </div>
-                                <input type="file" name="logo_file" accept=".png,.jpg,.jpeg,.webp" class="cms-file-input">
+                                <div style="display: flex; align-items: center; gap: 0.45rem; width: 100%;">
+                                    <input type="file" name="logo_file" accept=".png,.jpg,.jpeg,.webp" class="cms-file-input" style="flex: 1; min-width: 0; width: auto;">
+                                    <?php if (!empty($branding['platform_logo_url'])): ?>
+                                        <button type="button"
+                                                class="admin-action-icon-btn admin-action-trash branding-asset-delete-btn"
+                                                data-asset-key="platform_logo_url"
+                                                data-confirm-msg="<?= e($isRtl ? 'هل أنت متأكد من رغبتك في حذف الشعار الرئيسي؟' : 'Are you sure you want to remove the Primary Logo?') ?>"
+                                                title="<?= e($isRtl ? 'حذف الشعار الرئيسي' : 'Remove Primary Logo') ?>"
+                                                aria-label="<?= e($isRtl ? 'حذف الشعار الرئيسي' : 'Remove Primary Logo') ?>"
+                                                style="flex-shrink: 0; width: 30px; height: 30px; border-radius: 6px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+                                            <?= icon('trash', 'icon-xs') ?>
+                                        </button>
+                                    <?php endif; ?>
+                                </div>
                                 <span class="cms-field-hint"><?= $isRtl ? 'PNG, JPG, WEBP (حد أقصى 2MB)' : 'PNG, JPG, WEBP (Max 2MB)' ?></span>
                             </div>
 
                             <!-- Compact Icon Card -->
                             <div class="cms-upload-box">
                                 <label class="cms-field-label" style="margin-bottom: 0.5rem;"><?= $isRtl ? 'الأيقونة المربعة (Brand Icon)' : 'Square Brand Icon' ?></label>
-                                <div style="width: 100%; height: 60px; background: var(--admin-bg-surface); border: 1px solid var(--admin-border-subtle); border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; overflow: hidden;">
+                                <div id="preview_box_platform_icon_url" style="width: 100%; height: 60px; background: var(--admin-bg-surface); border: 1px solid var(--admin-border-subtle); border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; overflow: hidden;">
                                     <?php if (!empty($branding['platform_icon_url'])): ?>
                                         <img src="<?= base_url($branding['platform_icon_url']) ?>" alt="Icon" style="width: 38px; height: 38px; object-fit: contain;">
                                     <?php else: ?>
@@ -278,14 +291,27 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                         </div>
                                     <?php endif; ?>
                                 </div>
-                                <input type="file" name="icon_file" accept=".png,.jpg,.jpeg,.webp" class="cms-file-input">
+                                <div style="display: flex; align-items: center; gap: 0.45rem; width: 100%;">
+                                    <input type="file" name="icon_file" accept=".png,.jpg,.jpeg,.webp" class="cms-file-input" style="flex: 1; min-width: 0; width: auto;">
+                                    <?php if (!empty($branding['platform_icon_url'])): ?>
+                                        <button type="button"
+                                                class="admin-action-icon-btn admin-action-trash branding-asset-delete-btn"
+                                                data-asset-key="platform_icon_url"
+                                                data-confirm-msg="<?= e($isRtl ? 'هل أنت متأكد من رغبتك في حذف الأيقونة المربعة؟' : 'Are you sure you want to remove the Square Brand Icon?') ?>"
+                                                title="<?= e($isRtl ? 'حذف الأيقونة المربعة' : 'Remove Square Brand Icon') ?>"
+                                                aria-label="<?= e($isRtl ? 'حذف الأيقونة المربعة' : 'Remove Square Brand Icon') ?>"
+                                                style="flex-shrink: 0; width: 30px; height: 30px; border-radius: 6px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+                                            <?= icon('trash', 'icon-xs') ?>
+                                        </button>
+                                    <?php endif; ?>
+                                </div>
                                 <span class="cms-field-hint"><?= $isRtl ? 'PNG, JPG, WEBP (حد أقصى 1MB)' : 'PNG, JPG, WEBP (Max 1MB)' ?></span>
                             </div>
 
                             <!-- Favicon Card -->
                             <div class="cms-upload-box">
                                 <label class="cms-field-label" style="margin-bottom: 0.5rem;"><?= $isRtl ? 'أيقونة المتصفح (Favicon)' : 'Browser Favicon' ?></label>
-                                <div style="width: 100%; height: 60px; background: var(--admin-bg-surface); border: 1px solid var(--admin-border-subtle); border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; overflow: hidden;">
+                                <div id="preview_box_platform_favicon_url" style="width: 100%; height: 60px; background: var(--admin-bg-surface); border: 1px solid var(--admin-border-subtle); border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; overflow: hidden;">
                                     <?php if (!empty($branding['platform_favicon_url'])): ?>
                                         <img src="<?= base_url($branding['platform_favicon_url']) ?>" alt="Favicon" style="width: 28px; height: 28px; object-fit: contain;">
                                     <?php else: ?>
@@ -294,7 +320,20 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                                         </div>
                                     <?php endif; ?>
                                 </div>
-                                <input type="file" name="favicon_file" accept=".ico,.png,.webp" class="cms-file-input">
+                                <div style="display: flex; align-items: center; gap: 0.45rem; width: 100%;">
+                                    <input type="file" name="favicon_file" accept=".ico,.png,.webp" class="cms-file-input" style="flex: 1; min-width: 0; width: auto;">
+                                    <?php if (!empty($branding['platform_favicon_url'])): ?>
+                                        <button type="button"
+                                                class="admin-action-icon-btn admin-action-trash branding-asset-delete-btn"
+                                                data-asset-key="platform_favicon_url"
+                                                data-confirm-msg="<?= e($isRtl ? 'هل أنت متأكد من رغبتك في حذف أيقونة المتصفح؟' : 'Are you sure you want to remove the Browser Favicon?') ?>"
+                                                title="<?= e($isRtl ? 'حذف أيقونة المتصفح' : 'Remove Browser Favicon') ?>"
+                                                aria-label="<?= e($isRtl ? 'حذف أيقونة المتصفح' : 'Remove Browser Favicon') ?>"
+                                                style="flex-shrink: 0; width: 30px; height: 30px; border-radius: 6px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+                                            <?= icon('trash', 'icon-xs') ?>
+                                        </button>
+                                    <?php endif; ?>
+                                </div>
                                 <span class="cms-field-hint"><?= $isRtl ? 'ICO, PNG (32×32 أو 48×48)' : 'ICO, PNG (32×32 or 48×48)' ?></span>
                             </div>
                         </div>
@@ -319,7 +358,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     <div class="cms-preview-body">
                         <!-- Brand Identity Display -->
                         <div style="display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1.25rem;">
-                            <div class="brand-icon-box" style="width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--admin-emerald-subtle); color: var(--admin-emerald); border: 1px solid rgba(13, 92, 70, 0.15);">
+                            <div id="live_preview_platform_icon_url" class="brand-icon-box" style="width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--admin-emerald-subtle); color: var(--admin-emerald); border: 1px solid rgba(13, 92, 70, 0.15);">
                                 <?php if (!empty($branding['platform_icon_url'])): ?>
                                     <img src="<?= base_url($branding['platform_icon_url']) ?>" alt="Icon" style="width: 32px; height: 32px; object-fit: contain;">
                                 <?php else: ?>
@@ -350,7 +389,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <!-- Favicon Miniature Preview -->
                         <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--admin-text-muted); border-top: 1px solid var(--admin-border-subtle); padding-top: 0.75rem;">
                             <span><?= $isRtl ? 'أيقونة التبويب (Favicon)' : 'Favicon Icon' ?></span>
-                            <div style="width: 24px; height: 24px; border: 1px solid var(--admin-border-medium); border-radius: 4px; display: flex; align-items: center; justify-content: center; background: #fff;">
+                            <div id="live_preview_platform_favicon_url" style="width: 24px; height: 24px; border: 1px solid var(--admin-border-medium); border-radius: 4px; display: flex; align-items: center; justify-content: center; background: #fff;">
                                 <?php if (!empty($branding['platform_favicon_url'])): ?>
                                     <img src="<?= base_url($branding['platform_favicon_url']) ?>" alt="Favicon" style="width: 16px; height: 16px; object-fit: contain;">
                                 <?php else: ?>
@@ -583,5 +622,88 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
         </div>
     </section>
 </div>
+
+<script>
+(function () {
+    const deleteButtons = document.querySelectorAll('.branding-asset-delete-btn');
+    if (!deleteButtons.length) return;
+
+    const actionUrl = <?= json_encode(base_url('website/admin/content/action.php')) ?>;
+    const fallbacks = {
+        platform_logo_url: {
+            box: <?= json_encode('<div style="font-size: 0.75rem; color: var(--admin-text-muted); display: flex; align-items: center; gap: 0.35rem;">' . icon('image', 'icon-xs') . '<span>' . ($isRtl ? 'الشعار النصي الافتراضي' : 'Default Text Logo') . '</span></div>') ?>
+        },
+        platform_icon_url: {
+            box: <?= json_encode('<div style="width: 38px; height: 38px; border-radius: 8px; background: var(--admin-emerald-subtle); color: var(--admin-emerald); display: flex; align-items: center; justify-content: center;">' . icon('kaaba', 'icon-sm') . '</div>') ?>,
+            live: <?= json_encode(icon('kaaba', 'icon-md')) ?>
+        },
+        platform_favicon_url: {
+            box: <?= json_encode('<div style="width: 28px; height: 28px; border-radius: 4px; background: #fff; border: 1px solid var(--admin-border-medium); display: flex; align-items: center; justify-content: center;">' . icon('kaaba', 'icon-xs') . '</div>') ?>,
+            live: <?= json_encode(icon('kaaba', 'icon-xs')) ?>
+        }
+    };
+
+    deleteButtons.forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const assetKey = btn.dataset.assetKey || '';
+            const confirmMsg = btn.dataset.confirmMsg || '';
+            if (!assetKey || !window.confirm(confirmMsg)) {
+                return;
+            }
+
+            const form = btn.closest('form');
+            const csrfInput = form ? form.querySelector('input[name="_csrf_token"]') : null;
+            const csrfToken = csrfInput ? csrfInput.value : '';
+
+            btn.disabled = true;
+            btn.style.opacity = '0.6';
+
+            try {
+                const payload = new FormData();
+                payload.append('_csrf_token', csrfToken);
+                payload.append('action', 'delete_branding_asset');
+                payload.append('asset_key', assetKey);
+                payload.append('ajax', '1');
+
+                const response = await fetch(actionUrl, {
+                    method: 'POST',
+                    body: payload,
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || 'Delete failed');
+                }
+
+                // 1. Update card preview box immediately
+                const previewBox = document.getElementById('preview_box_' + assetKey);
+                if (previewBox && fallbacks[assetKey]) {
+                    previewBox.innerHTML = fallbacks[assetKey].box;
+                }
+
+                // 2. Update Active Brand Preview card immediately if applicable
+                const livePreviewBox = document.getElementById('live_preview_' + assetKey);
+                if (livePreviewBox && fallbacks[assetKey] && fallbacks[assetKey].live) {
+                    livePreviewBox.innerHTML = fallbacks[assetKey].live;
+                }
+
+                // 3. Clear file input in this row and remove the trash button
+                const rowContainer = btn.parentElement;
+                const fileInput = rowContainer ? rowContainer.querySelector('input[type="file"]') : null;
+                if (fileInput) {
+                    fileInput.value = '';
+                }
+                btn.remove();
+            } catch (err) {
+                btn.disabled = false;
+                btn.style.opacity = '';
+                window.alert(err.message || <?= json_encode($isRtl ? 'تعذر حذف الأصل. يرجى المحاولة مجدداً.' : 'Unable to delete asset. Please try again.') ?>);
+            }
+        });
+    });
+})();
+</script>
 
 <?php require_once dirname(__DIR__) . '/includes/layout-end.php'; ?>

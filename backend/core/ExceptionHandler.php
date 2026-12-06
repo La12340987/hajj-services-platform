@@ -24,8 +24,16 @@ class ExceptionHandler
 
     public static function handleException(Throwable $e): void
     {
+        error_log(sprintf(
+            '[Hajjk Exception] %s: %s in %s:%d',
+            get_class($e),
+            $e->getMessage(),
+            $e->getFile(),
+            $e->getLine()
+        ));
+
         $config = require dirname(__DIR__) . '/config/app.php';
-        $isDebug = $config['debug'] ?? false;
+        $isDebug = !empty($config['debug']) && empty($config['is_production']);
         $isApi = str_contains($_SERVER['REQUEST_URI'] ?? '', '/api/');
         $statusCode = 500;
 

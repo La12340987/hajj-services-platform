@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../favorites/data/favorites_repository.dart';
+import '../../../favorites/presentation/controllers/favorites_provider.dart';
 import '../../data/campaign_repository.dart';
 import '../../data/models/campaign_model.dart';
 
@@ -16,6 +17,8 @@ class CampaignFilterState {
   final double? minPrice;
   final double? maxPrice;
   final int? seasonYear;
+  final String? seasonFilter;
+  final String? verificationSummary;
 
   const CampaignFilterState({
     this.categoryId,
@@ -27,6 +30,8 @@ class CampaignFilterState {
     this.minPrice,
     this.maxPrice,
     this.seasonYear,
+    this.seasonFilter,
+    this.verificationSummary,
   });
 
   CampaignFilterState copyWith({
@@ -39,6 +44,8 @@ class CampaignFilterState {
     double? Function()? minPrice,
     double? Function()? maxPrice,
     int? Function()? seasonYear,
+    String? Function()? seasonFilter,
+    String? Function()? verificationSummary,
   }) {
     return CampaignFilterState(
       categoryId: categoryId != null ? categoryId() : this.categoryId,
@@ -50,6 +57,8 @@ class CampaignFilterState {
       minPrice: minPrice != null ? minPrice() : this.minPrice,
       maxPrice: maxPrice != null ? maxPrice() : this.maxPrice,
       seasonYear: seasonYear != null ? seasonYear() : this.seasonYear,
+      seasonFilter: seasonFilter != null ? seasonFilter() : this.seasonFilter,
+      verificationSummary: verificationSummary != null ? verificationSummary() : this.verificationSummary,
     );
   }
 
@@ -61,7 +70,9 @@ class CampaignFilterState {
       transportModeId == null &&
       mealTypeId == null &&
       minPrice == null &&
-      maxPrice == null;
+      maxPrice == null &&
+      (seasonFilter == null || seasonFilter!.isEmpty || seasonFilter == 'all') &&
+      (verificationSummary == null || verificationSummary!.isEmpty);
 
   int get activeCount {
     int count = 0;
@@ -72,6 +83,8 @@ class CampaignFilterState {
     if (transportModeId != null) count++;
     if (mealTypeId != null) count++;
     if (minPrice != null || maxPrice != null) count++;
+    if (seasonFilter != null && seasonFilter!.isNotEmpty && seasonFilter != 'all') count++;
+    if (verificationSummary != null && verificationSummary!.isNotEmpty) count++;
     return count;
   }
 }
@@ -121,12 +134,20 @@ class CampaignCatalogProvider extends ChangeNotifier {
 
   // Favorites tracking
   final Set<int> _favoriteCampaignIds = <int>{};
+  FavoritesProvider? _favoritesProvider;
 
   // Debounce & Request concurrency management
   Timer? _debounceTimer;
   int _currentRequestId = 0;
 
   CampaignCatalogProvider(this._campaignRepository);
+
+  void attachFavoritesProvider(FavoritesProvider provider) {
+    if (_favoritesProvider != provider) {
+      _favoritesProvider = provider;
+      notifyListeners();
+    }
+  }
 
   // Getters
   String get searchQuery => _searchQuery;
@@ -145,14 +166,15 @@ class CampaignCatalogProvider extends ChangeNotifier {
 
   Map<String, dynamic> get filterOptions => _filterOptions;
   Set<int> get selectedCompareIds => Set.unmodifiable(_selectedCompareIds);
-  Set<int> get favoriteCampaignIds => Set.unmodifiable(_favoriteCampaignIds);
+  Set<int> get favoriteCampaignIds => _favoritesProvider?.favoriteIds ?? Set.unmodifiable(_favoriteCampaignIds);
 
   bool get hasActiveFilters => !_filters.isEmpty || _searchQuery.trim().isNotEmpty;
   bool get isEmptyCatalog => !_isLoading && _campaigns.isEmpty && !hasActiveFilters;
   bool get isNoResults => !_isLoading && _campaigns.isEmpty && hasActiveFilters;
 
   bool isCampaignCompared(int id) => _selectedCompareIds.contains(id);
-  bool isCampaignFavorited(int id) => _favoriteCampaignIds.contains(id);
+  bool isCampaignFavorited(int id) =>
+      _favoritesProvider?.isFavorited(id) ?? _favoriteCampaignIds.contains(id);
 
   @override
   void dispose() {
@@ -229,6 +251,7 @@ class CampaignCatalogProvider extends ChangeNotifier {
     try {
       final result = await _campaignRepository.getCampaigns(
         search: _searchQuery.trim().isNotEmpty ? _searchQuery.trim() : null,
+        season: _filters.seasonFilter ?? _filters.seasonYear?.toString(),
         seasonYear: _filters.seasonYear,
         categoryId: _filters.categoryId,
         city: _filters.city,
@@ -238,6 +261,7 @@ class CampaignCatalogProvider extends ChangeNotifier {
         mealTypeId: _filters.mealTypeId,
         minPrice: _filters.minPrice,
         maxPrice: _filters.maxPrice,
+        verificationSummary: _filters.verificationSummary,
         sort: _sort,
         page: 1,
         perPage: _perPage,
@@ -286,6 +310,7 @@ class CampaignCatalogProvider extends ChangeNotifier {
     try {
       final result = await _campaignRepository.getCampaigns(
         search: _searchQuery.trim().isNotEmpty ? _searchQuery.trim() : null,
+        season: _filters.seasonFilter ?? _filters.seasonYear?.toString(),
         seasonYear: _filters.seasonYear,
         categoryId: _filters.categoryId,
         city: _filters.city,
@@ -295,6 +320,7 @@ class CampaignCatalogProvider extends ChangeNotifier {
         mealTypeId: _filters.mealTypeId,
         minPrice: _filters.minPrice,
         maxPrice: _filters.maxPrice,
+        verificationSummary: _filters.verificationSummary,
         sort: _sort,
         page: nextPage,
         perPage: _perPage,
@@ -368,6 +394,13 @@ class CampaignCatalogProvider extends ChangeNotifier {
     loadCatalog();
   }
 
+  /// Set season filter ('all', 'current', 'previous', or specific year) and reload
+  void setSeasonFilter(String? season) {
+    if (_filters.seasonFilter == season) return;
+    _filters = _filters.copyWith(seasonFilter: () => season);
+    loadCatalog();
+  }
+
   /// Toggle compare campaign ID (Returns false if rejecting 4th campaign)
   bool toggleCompare(int campaignId) {
     if (_selectedCompareIds.contains(campaignId)) {
@@ -398,6 +431,18 @@ class CampaignCatalogProvider extends ChangeNotifier {
     required FavoritesRepository favoritesRepo,
   }) async {
     if (!isAuthenticated) return false;
+
+    if (_favoritesProvider != null) {
+      // Find summary if in current campaign list to pass to favorites
+      CampaignModel? summary;
+      try {
+        summary = _campaigns.firstWhere((c) => c.id == campaignId);
+      } catch (_) {}
+      return _favoritesProvider!.toggleFavorite(
+        campaignId: campaignId,
+        campaignSummary: summary,
+      );
+    }
 
     final isFav = _favoriteCampaignIds.contains(campaignId);
     // Optimistic UI update
@@ -538,6 +583,17 @@ class CampaignCatalogProvider extends ChangeNotifier {
           key: 'price',
           label: '$min - $max',
           onRemove: () => applyFilters(_filters.copyWith(minPrice: () => null, maxPrice: () => null)),
+        ),
+      );
+    }
+
+    // Verification Status
+    if (_filters.verificationSummary != null && _filters.verificationSummary!.isNotEmpty) {
+      items.add(
+        ActiveFilterItem(
+          key: 'verification',
+          label: langCode == 'en' ? 'Verified Only' : 'موثق رسمياً فقط',
+          onRemove: () => applyFilters(_filters.copyWith(verificationSummary: () => null)),
         ),
       );
     }

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace HajjPlatform\core;
+namespace HajjPlatform\Core;
 
 use PDO;
 use PDOException;

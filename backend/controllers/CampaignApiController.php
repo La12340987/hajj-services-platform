@@ -21,7 +21,7 @@ class CampaignApiController
     {
         $filters = [
             'search' => $request->getQuery('search') ?? $request->getQuery('q'),
-            'season_year' => $request->getQuery('season') ?? $request->getQuery('year'),
+            'season_year' => $request->getQuery('season') ?? $request->getQuery('year') ?? $request->getQuery('season_year') ?? $request->getQuery('season_filter'),
             'category_id' => $request->getQuery('category_id') ?? $request->getQuery('cat'),
             'city' => $request->getQuery('city'),
             'region' => $request->getQuery('region'),
@@ -48,10 +48,14 @@ class CampaignApiController
             'success' => true,
             'data' => $catalog['campaigns'],
             'pagination' => $catalog['pagination'],
+            'available_seasons' => $catalog['available_seasons'] ?? [],
+            'current_season' => $catalog['current_season'] ?? 2027,
             'meta' => [
                 'locale' => I18n::getLocale(),
                 'timestamp' => date('c'),
-                'sort' => $sort
+                'sort' => $sort,
+                'available_seasons' => $catalog['available_seasons'] ?? [],
+                'current_season' => $catalog['current_season'] ?? 2027,
             ]
         ]);
     }
@@ -67,7 +71,8 @@ class CampaignApiController
             ], 404);
         }
 
-        $campaign = $this->campaignService->getPublicDetails($id);
+        $user = $request->getUser() ?? (function_exists('auth') ? auth() : null);
+        $campaign = $this->campaignService->getDetailsForViewer($id, $user);
         $response = new Response();
 
         if (!$campaign) {
@@ -120,9 +125,19 @@ class CampaignApiController
             return json_error('At least 2 valid published campaigns are required for comparison', 404);
         }
 
+        $seasons = array_unique(array_filter(array_map(fn($c) => $c['season_year'] ?? null, $compared)));
+        $isCrossSeason = count($seasons) > 1;
+
         return json_success([
-            'count'     => count($compared),
-            'campaigns' => $compared,
+            'count'            => count($compared),
+            'campaigns'        => $compared,
+            'is_cross_season'  => $isCrossSeason,
+            'seasons'          => array_values($seasons),
+            'cross_season_notice' => $isCrossSeason ? [
+                'ar' => 'المقارنة الحالية تتضمن حملات من مواسم مختلفة. يرجى مراعاة اختلاف الأسعار والخدمات بين المواسم.',
+                'en' => 'The current comparison includes campaigns from different seasons. Please note potential differences in pricing and services between seasons.',
+                'localized' => I18n::trans('historical.cross_season_notice'),
+            ] : null,
         ], 'Campaign comparison retrieved successfully');
     }
 
@@ -133,15 +148,18 @@ class CampaignApiController
     public function filters(Request $request): Response
     {
         $pdo = \HajjPlatform\Core\Database::getConnection();
-        $categories = $pdo->query("SELECT id, code, name_ar, name_en FROM campaign_categories ORDER BY id ASC")->fetchAll(\PDO::FETCH_ASSOC);
+        $categories = $pdo->query("SELECT id, code, name_ar, name_en FROM campaign_categories WHERE is_active = 1 ORDER BY sort_order ASC, name_ar ASC, id ASC")->fetchAll(\PDO::FETCH_ASSOC);
         $housingRepo = new \HajjPlatform\Repositories\HousingRepository();
         $transportRepo = new \HajjPlatform\Repositories\TransportationRepository();
         $mealRepo = new \HajjPlatform\Repositories\MealRepository();
+        $campaignRepo = new \HajjPlatform\Repositories\CampaignRepository();
 
         $departureCities = $this->campaignService->getDepartureCities();
         $housingLocations = $housingRepo->getLocations();
         $transportModes = $transportRepo->getModes();
         $mealTypes = $mealRepo->getTypes();
+        $availableSeasons = $campaignRepo->getAvailableSeasons();
+        $currentSeason = $campaignRepo->getCurrentSeasonYear();
 
         $response = new Response();
         return $response->json([
@@ -152,10 +170,14 @@ class CampaignApiController
                 'housing_locations' => $housingLocations,
                 'transport_modes' => $transportModes,
                 'meal_types' => $mealTypes,
+                'available_seasons' => $availableSeasons,
+                'current_season' => $currentSeason,
             ],
             'meta' => [
                 'locale' => I18n::getLocale(),
                 'timestamp' => date('c'),
+                'available_seasons' => $availableSeasons,
+                'current_season' => $currentSeason,
             ]
         ]);
     }

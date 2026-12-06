@@ -87,9 +87,9 @@ class AdminComparisonRepository extends BaseRepository
     {
         try {
             $stmt = $this->db->query("
-                SELECT id, code, name_ar, name_en 
+                SELECT id, code, name_ar, name_en, sort_order, is_active 
                 FROM campaign_categories 
-                ORDER BY id ASC
+                ORDER BY sort_order ASC, name_ar ASC, id ASC
             ");
             return $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {

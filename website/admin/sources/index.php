@@ -126,18 +126,18 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
     </section>
 
     <!-- 3. Search & Filter Toolbar -->
-    <section class="admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
-        <form method="GET" action="<?= base_url('website/admin/sources/index.php') ?>" class="toolbar-form" role="search">
-            <div class="toolbar-main-row">
+    <section class="admin-filter-panel admin-toolbar-card" aria-label="<?= $isRtl ? 'شريط البحث والتصفية' : 'Search and Filters' ?>">
+        <form method="GET" action="<?= base_url('website/admin/sources/index.php') ?>" class="admin-filter-form toolbar-form" role="search">
+            <div class="admin-filter-grid toolbar-main-row">
                 <!-- Search Input -->
-                <div class="toolbar-search-box">
-                    <span class="toolbar-search-icon">
+                <div class="admin-filter-search toolbar-search-box">
+                    <span class="admin-filter-search-icon toolbar-search-icon">
                         <?= icon('search', 'icon-sm') ?>
                     </span>
                     <input 
                         type="search" 
                         name="search" 
-                        class="toolbar-search-input" 
+                        class="admin-filter-search-input toolbar-search-input" 
                         value="<?= htmlspecialchars($search) ?>" 
                         placeholder="<?= $isRtl ? 'البحث باسم المصدر أو الجهة...' : 'Search by source or organization...' ?>" 
                         aria-label="<?= $isRtl ? 'البحث في مصادر التوثيق' : 'Search data sources' ?>"
@@ -148,7 +148,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <!-- Filter Dropdowns Cluster -->
                 <div class="toolbar-filter-cluster">
                     <!-- Source Type Filter -->
-                    <select name="source_type" class="admin-select" aria-label="<?= $isRtl ? 'نوع المصدر' : 'Source Type' ?>">
+                    <select name="source_type" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'نوع المصدر' : 'Source Type' ?>">
                         <option value="all"><?= $isRtl ? 'كافة أنواع المصادر' : 'All Source Types' ?></option>
                         <?php foreach (AdminSourceService::ALLOWED_SOURCE_TYPES as $tKey => $tMeta): ?>
                             <option value="<?= $tKey ?>" <?= $sourceType === $tKey ? 'selected' : '' ?>>
@@ -158,38 +158,40 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     </select>
 
                     <!-- Official Classification Filter -->
-                    <select name="official" class="admin-select" aria-label="<?= $isRtl ? 'الاعتماد الرسمي' : 'Official Status' ?>">
+                    <select name="official" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'الاعتماد الرسمي' : 'Official Status' ?>">
                         <option value="all"><?= $isRtl ? 'كافة التصنيفات' : 'All Classifications' ?></option>
                         <option value="official" <?= $official === 'official' ? 'selected' : '' ?>><?= $isRtl ? 'مصدر رسمي' : 'Official' ?></option>
                         <option value="non_official" <?= $official === 'non_official' ? 'selected' : '' ?>><?= $isRtl ? 'غير رسمي' : 'Non-official' ?></option>
                     </select>
 
                     <!-- Canonical URL Presence Filter -->
-                    <select name="url" class="admin-select" aria-label="<?= $isRtl ? 'حالة الرابط' : 'URL Status' ?>">
+                    <select name="url" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'حالة الرابط' : 'URL Status' ?>">
                         <option value="all"><?= $isRtl ? 'كافة حالات الرابط' : 'All URL States' ?></option>
                         <option value="has_url" <?= $urlFilter === 'has_url' ? 'selected' : '' ?>><?= $isRtl ? 'يحتوي على رابط' : 'With Canonical URL' ?></option>
                         <option value="no_url" <?= $urlFilter === 'no_url' ? 'selected' : '' ?>><?= $isRtl ? 'بدون رابط' : 'Without URL' ?></option>
                     </select>
 
                     <!-- Linked References Filter -->
-                    <select name="references" class="admin-select" aria-label="<?= $isRtl ? 'المراجع المرتبطة' : 'Linked References' ?>">
+                    <select name="references" class="admin-filter-select admin-select" aria-label="<?= $isRtl ? 'المراجع المرتبطة' : 'Linked References' ?>">
                         <option value="all"><?= $isRtl ? 'كافة المراجع' : 'All Reference States' ?></option>
                         <option value="has_refs" <?= $referencesFilter === 'has_refs' ? 'selected' : '' ?>><?= $isRtl ? 'مرتبط بإسناد' : 'Has References' ?></option>
                         <option value="no_refs" <?= $referencesFilter === 'no_refs' ? 'selected' : '' ?>><?= $isRtl ? 'غير مرتبط بإسناد' : 'No References' ?></option>
                     </select>
 
-                    <!-- Submit & Reset Buttons -->
-                    <button type="submit" class="admin-btn admin-btn-emerald">
-                        <?= icon('filter', 'icon-xs') ?>
-                        <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
-                    </button>
+                    <!-- Action Buttons -->
+                    <div class="admin-filter-actions">
+                        <button type="submit" class="admin-btn admin-btn-emerald admin-filter-submit">
+                            <?= icon('filter', 'icon-xs') ?>
+                            <span><?= $isRtl ? 'تصفية' : 'Filter' ?></span>
+                        </button>
 
-                    <?php if ($hasActiveFilters): ?>
-                        <a href="<?= base_url('website/admin/sources/index.php') ?>" class="admin-btn admin-btn-outline" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset Filters' ?>">
-                            <?= icon('refresh', 'icon-xs') ?>
-                            <span><?= $isRtl ? 'إلغاء' : 'Reset' ?></span>
-                        </a>
-                    <?php endif; ?>
+                        <?php if ($hasActiveFilters): ?>
+                            <a href="<?= base_url('website/admin/sources/index.php') ?>" class="admin-btn admin-btn-outline admin-filter-reset" title="<?= $isRtl ? 'إلغاء التصفية' : 'Reset Filters' ?>">
+                                <?= icon('refresh', 'icon-xs') ?>
+                                <span><?= $isRtl ? 'إلغاء' : 'Reset' ?></span>
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </form>

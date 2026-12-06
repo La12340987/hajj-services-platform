@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 3) . '/backend/bootstrap.php';
 require_once dirname(__DIR__, 2) . '/includes/icons.php';
+require_once dirname(__DIR__, 2) . '/includes/media_manager.php';
 
 use HajjPlatform\Core\Session;
 use HajjPlatform\Lang\I18n;
@@ -427,6 +428,25 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
             </div>
         </form>
     </section>
+
+    <!-- Transportation Media Section -->
+    <?php
+    $mediaRepo = new \HajjPlatform\Repositories\MediaRepository();
+    $transMedia = $mediaRepo->getEntityMedia('campaign_transportation', $transportId, 'transportation');
+    ?>
+    <?= renderMediaManager(
+        'campaign_transportation',
+        $transportId,
+        (int)$transport['campaign_id'],
+        'transportation',
+        $transMedia,
+        !empty($transport['is_editable']),
+        base_url('website/representative/media/action.php'),
+        'website/representative/transportation/edit.php?id=' . $transportId,
+        $isRtl ? 'صور وسيلة النقل' : 'Transportation Images',
+        $isRtl ? 'أضف صورًا لوسيلة النقل الخاصة بهذا المسار.' : 'Add images for the transportation service on this route.',
+        false
+    ) ?>
 
     <script>
     document.addEventListener('DOMContentLoaded', function() {

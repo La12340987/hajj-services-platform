@@ -10,15 +10,26 @@ require_once dirname(__DIR__) . '/bootstrap.php';
 
 use HajjPlatform\Repositories\AdminMealRepository;
 use HajjPlatform\Services\AdminMealService;
+use HajjPlatform\Repositories\MediaRepository;
 
 $activeAdminPage = 'meals';
 
 $id = max(0, (int)($_GET['id'] ?? 0));
 $mealService = new AdminMealService();
-$item = $id > 0 ? $mealService->getMealById($id) : null;
+$meal = $id > 0 ? $mealService->getMealById($id) : null;
+$item = $meal; // backward compatibility
 
-$mealTitle = $item ? ($isRtl ? ($item['meal_name_ar'] ?: $item['meal_name_en']) : ($item['meal_name_en'] ?: $item['meal_name_ar'])) : '';
-$siteTitle = $item 
+// Resolve media assets attached to this meal
+$mediaRepo = new MediaRepository();
+$attachedMedia = $meal ? $mediaRepo->getEntityMedia('campaign_meal', (int)$meal['id']) : [];
+
+$mealTitle = $meal 
+    ? (!empty($meal['meal_name_ar']) || !empty($meal['meal_name_en']) 
+        ? ($isRtl ? ($meal['meal_name_ar'] ?: $meal['meal_name_en']) : ($meal['meal_name_en'] ?: $meal['meal_name_ar'])) 
+        : ($isRtl ? 'وجبة غير مسماة' : 'Unnamed Meal')) 
+    : '';
+
+$siteTitle = $meal 
     ? ($isRtl ? 'تفاصيل الوجبة: ' . e($mealTitle) . ' | لوحة تحكم حجك' : 'Meal Details: ' . e($mealTitle) . ' | Hajjk Admin')
     : ($isRtl ? 'السجل غير موجود | لوحة تحكم حجك' : 'Record Not Found | Hajjk Admin');
 
@@ -41,6 +52,9 @@ $verificationLabels = [
 ];
 
 require_once dirname(__DIR__) . '/includes/layout-start.php';
+
+// Guarantee view variables remain intact after layout inclusion
+$item = $meal;
 ?>
 
 <div class="admin-content-container">
@@ -52,7 +66,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <span class="admin-breadcrumb-sep">/</span>
                 <a href="<?= base_url('website/admin/meals/index.php') ?>"><?= $isRtl ? 'الوجبات والإعاشة' : 'Meals & Catering' ?></a>
                 <span class="admin-breadcrumb-sep">/</span>
-                <span class="admin-breadcrumb-current"><?= $item ? e($mealTitle) : ($isRtl ? 'السجل غير موجود' : 'Not Found') ?></span>
+                <span class="admin-breadcrumb-current"><?= $meal ? e($mealTitle) : ($isRtl ? 'السجل غير موجود' : 'Not Found') ?></span>
             </nav>
 
             <div class="admin-page-title-row">
@@ -60,7 +74,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                     <?= icon('utensils', 'icon-sm') ?>
                 </div>
                 <h1 class="admin-page-title">
-                    <?= $item ? e($mealTitle) : ($isRtl ? 'سجل الإعاشة غير موجود' : 'Record Not Found') ?>
+                    <?= $meal ? e($mealTitle) : ($isRtl ? 'سجل الإعاشة غير موجود' : 'Record Not Found') ?>
                 </h1>
             </div>
             <p class="admin-page-desc">
@@ -76,7 +90,7 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
         </div>
     </header>
 
-    <?php if (!$item): ?>
+    <?php if (!$meal): ?>
         <section class="admin-card">
             <div class="admin-empty-state" style="padding: 3rem 1.5rem;">
                 <div class="empty-icon-wrap">
@@ -95,21 +109,21 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
     <?php else: ?>
         <?php
             $na = $isRtl ? 'غير متوفر' : 'Not available';
-            $campName = $isRtl ? ($item['campaign_name_ar'] ?: $item['campaign_name_en']) : ($item['campaign_name_en'] ?: $item['campaign_name_ar']);
-            $compName = $isRtl ? ($item['company_name_ar'] ?: $item['company_name_en']) : ($item['company_name_en'] ?: $item['company_name_ar']);
-            $typeName = $isRtl ? ($item['meal_type_name_ar'] ?: $item['meal_type_name_en']) : ($item['meal_type_name_en'] ?: $item['meal_type_name_ar']);
+            $campName = $isRtl ? (($meal['campaign_name_ar'] ?? null) ?: ($meal['campaign_name_en'] ?? null)) : (($meal['campaign_name_en'] ?? null) ?: ($meal['campaign_name_ar'] ?? null));
+            $compName = $isRtl ? (($meal['company_name_ar'] ?? null) ?: ($meal['company_name_en'] ?? null)) : (($meal['company_name_en'] ?? null) ?: ($meal['company_name_ar'] ?? null));
+            $typeName = $isRtl ? (($meal['meal_type_name_ar'] ?? null) ?: ($meal['meal_type_name_en'] ?? null)) : (($meal['meal_type_name_en'] ?? null) ?: ($meal['meal_type_name_ar'] ?? null));
             
-            $catKey = $item['meal_category'] ?? 'other';
+            $catKey = $meal['meal_category'] ?? 'other';
             $catTitle = $mealCategoryLabels[$catKey][$isRtl ? 'ar' : 'en'] ?? $catKey;
 
-            $verifKey = $item['verification_status'] ?? 'unverified';
+            $verifKey = $meal['verification_status'] ?? 'unverified';
             $verifMeta = $verificationLabels[$verifKey] ?? [
                 'ar' => $verifKey, 
                 'en' => ucfirst(str_replace('_', ' ', $verifKey)), 
                 'class' => 'status-draft'
             ];
             
-            $included = ((int)($item['included_in_price'] ?? 1) === 1)
+            $included = ((int)($meal['included_in_price'] ?? 1) === 1)
                 ? ($isRtl ? 'نعم (مشمول في السعر)' : 'Yes (Included in price)')
                 : ($isRtl ? 'برسوم إضافية' : 'Extra fee');
         ?>
@@ -132,10 +146,10 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                 <div class="admin-card-body">
                     <dl style="display: grid; grid-template-columns: 140px 1fr; gap: 0.85rem; margin: 0; font-size: 0.88rem;">
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'اسم الوجبة (عربي)' : 'Name (Arabic)' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main); font-weight: 600;"><?= e($item['meal_name_ar']) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main); font-weight: 600;"><?= e(($meal['meal_name_ar'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'اسم الوجبة (إنجليزي)' : 'Name (English)' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['meal_name_en'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($meal['meal_name_en'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'نوع الوجبة' : 'Meal Type' ?>:</dt>
                         <dd style="margin: 0; color: var(--admin-text-main);"><?= e($typeName ?: $na) ?></dd>
@@ -144,16 +158,16 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <dd style="margin: 0; color: var(--admin-text-main);"><?= e($catTitle) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'وقت التقديم' : 'Serving Time' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['serving_time'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($meal['serving_time'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'أيام التقديم' : 'Days' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['days_available'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($meal['days_available'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'التكلفة' : 'Cost' ?>:</dt>
                         <dd style="margin: 0; color: var(--admin-text-main);"><?= e($included) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'الملاحظات الغذائية' : 'Dietary Notes' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['dietary_notes'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($meal['dietary_notes'] ?? '') ?: $na) ?></dd>
                     </dl>
                 </div>
             </section>
@@ -177,32 +191,68 @@ require_once dirname(__DIR__) . '/includes/layout-start.php';
                         <dd style="margin: 0; color: var(--admin-text-main);"><?= e($compName ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'رقم التصريح' : 'Permit #' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main); font-family: monospace;"><?= e($item['campaign_permit_number'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main); font-family: monospace;"><?= e(($meal['campaign_permit_number'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'تاريخ التوثيق' : 'Verified At' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= !empty($item['verified_at']) ? date('Y-m-d H:i', strtotime((string)$item['verified_at'])) : $na ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= !empty($meal['verified_at']) ? date('Y-m-d H:i', strtotime((string)$meal['verified_at'])) : $na ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'ملاحظات التحقق' : 'Review Notes' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e($item['verification_notes'] ?: $na) ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-main);"><?= e(($meal['verification_notes'] ?? '') ?: $na) ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'تاريخ الإضافة' : 'Created At' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-muted);"><?= !empty($item['created_at']) ? date('Y-m-d H:i', strtotime((string)$item['created_at'])) : $na ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-muted);"><?= !empty($meal['created_at']) ? date('Y-m-d H:i', strtotime((string)$meal['created_at'])) : $na ?></dd>
 
                         <dt style="color: var(--admin-text-muted); font-weight: 600;"><?= $isRtl ? 'آخر تحديث' : 'Updated At' ?>:</dt>
-                        <dd style="margin: 0; color: var(--admin-text-muted);"><?= !empty($item['updated_at']) ? date('Y-m-d H:i', strtotime((string)$item['updated_at'])) : $na ?></dd>
+                        <dd style="margin: 0; color: var(--admin-text-muted);"><?= !empty($meal['updated_at']) ? date('Y-m-d H:i', strtotime((string)$meal['updated_at'])) : $na ?></dd>
                     </dl>
 
-                    <?php if (!empty($item['notes_ar']) || !empty($item['notes_en'])): ?>
+                    <?php if (!empty($meal['notes_ar']) || !empty($meal['notes_en'])): ?>
                         <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--admin-border-subtle);">
                             <span style="font-weight: 600; font-size: 0.85rem; color: var(--admin-text-muted); display: block; margin-bottom: 0.35rem;"><?= $isRtl ? 'ملاحظات إدارية:' : 'Administrative Notes:' ?></span>
                             <p style="margin: 0; font-size: 0.88rem; color: var(--admin-text-main); line-height: 1.5;">
-                                <?= e($isRtl ? ($item['notes_ar'] ?: $item['notes_en']) : ($item['notes_en'] ?: $item['notes_ar'])) ?>
+                                <?= e($isRtl ? (($meal['notes_ar'] ?? '') ?: ($meal['notes_en'] ?? '')) : (($meal['notes_en'] ?? '') ?: ($meal['notes_ar'] ?? ''))) ?>
                             </p>
                         </div>
                     <?php endif; ?>
                 </div>
             </section>
         </div>
+
+        <!-- Attached Media Section -->
+        <?php if (!empty($attachedMedia)): ?>
+            <section class="admin-card" style="margin-bottom: 1.5rem;">
+                <div class="admin-card-header">
+                    <div class="card-title-wrap">
+                        <div class="card-title-icon">
+                            <?= icon('camera', 'icon-sm') ?>
+                        </div>
+                        <h2 class="card-heading"><?= $isRtl ? 'الوسائط والصور المرفقة بالوجبة' : 'Attached Meal Media & Photos' ?></h2>
+                    </div>
+                    <span class="status-pill status-published"><?= count($attachedMedia) ?> <?= $isRtl ? 'صور' : 'photos' ?></span>
+                </div>
+                <div class="admin-card-body">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem;">
+                        <?php foreach ($attachedMedia as $mediaItem): ?>
+                            <div style="border: 1px solid var(--admin-border-subtle); border-radius: 8px; overflow: hidden; background: var(--admin-card-bg);">
+                                <a href="<?= base_url($mediaItem['file_path']) ?>" target="_blank" rel="noopener noreferrer" style="display: block; aspect-ratio: 4/3; overflow: hidden; background: #0f172a;">
+                                    <img src="<?= base_url($mediaItem['file_path']) ?>" alt="<?= e($isRtl ? (($mediaItem['alt_ar'] ?? '') ?: ($mediaItem['alt_en'] ?? '')) : (($mediaItem['alt_en'] ?? '') ?: ($mediaItem['alt_ar'] ?? ''))) ?>" style="width: 100%; height: 100%; object-fit: cover; display: block;" loading="lazy">
+                                </a>
+                                <div style="padding: 0.65rem 0.75rem; font-size: 0.82rem;">
+                                    <div style="font-weight: 600; color: var(--admin-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        <?= e($isRtl ? (($mediaItem['alt_ar'] ?? '') ?: ($mediaItem['alt_en'] ?? '') ?: $mediaItem['original_name']) : (($mediaItem['alt_en'] ?? '') ?: ($mediaItem['alt_ar'] ?? '') ?: $mediaItem['original_name'])) ?>
+                                    </div>
+                                    <div style="color: var(--admin-text-muted); font-size: 0.75rem; margin-top: 0.25rem;">
+                                        <?= !empty($mediaItem['width']) ? "{$mediaItem['width']}×{$mediaItem['height']}" : '' ?>
+                                        <?= !empty($mediaItem['file_size']) ? ' • ' . round($mediaItem['file_size'] / 1024) . ' KB' : '' ?>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </section>
+        <?php endif; ?>
+
     <?php endif; ?>
 </div>
 
